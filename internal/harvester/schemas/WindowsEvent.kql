@@ -1,0 +1,78 @@
+
+.create-merge table WindowsEventRaw (records:dynamic)
+
+.create-or-alter table WindowsEventRaw ingestion json mapping 'WindowsEventRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table WindowsEvent(
+TenantId:string,
+SourceSystem:string,
+TimeGenerated:datetime,
+Provider:string,
+Channel:string,
+Computer:string,
+Task:int,
+EventLevel:int,
+EventLevelName:string,
+SystemUserId:string,
+Version:int,
+Opcode:string,
+Keywords:string,
+Correlation:string,
+SystemProcessId:int,
+SystemThreadId:int,
+EventRecordId:string,
+Data:dynamic,
+EventData:dynamic,
+RawEventData:string,
+EventID:int,
+EventOriginId:string,
+ManagementGroupName:string,
+TimeCreated:datetime,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime
+)
+
+.create-or-alter function WindowsEventExpand {
+WindowsEventRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.tenantId),
+SourceSystem=tostring(events.properties.SourceSystem),
+TimeGenerated=todatetime(events.properties.TimeGenerated),
+Provider=tostring(events.properties.Provider),
+Channel=tostring(events.properties.Channel),
+Computer=tostring(events.properties.Computer),
+Task=toint(events.properties.Task),
+EventLevel=toint(events.properties.EventLevel),
+EventLevelName=tostring(events.properties.EventLevelName),
+SystemUserId=tostring(events.properties.SystemUserId),
+Version=toint(events.properties.Version),
+Opcode=tostring(events.properties.Opcode),
+Keywords=tostring(events.properties.Keywords),
+Correlation=tostring(events.properties.Correlation),
+SystemProcessId=toint(events.properties.SystemProcessId),
+SystemThreadId=toint(events.properties.SystemThreadId),
+EventRecordId=tostring(events.properties.EventRecordId),
+Data=todynamic(events.properties.Data),
+EventData=todynamic(events.properties.EventData),
+RawEventData=tostring(events.properties.RawEventData),
+EventID=toint(events.properties.EventID),
+EventOriginId=tostring(events.properties.EventOriginId),
+ManagementGroupName=tostring(events.properties.ManagementGroupName),
+TimeCreated=todatetime(events.properties.TimeCreated),
+Type=tostring(events.properties.Type),
+_ItemId=tostring(''),
+_ResourceId=tostring(''),
+_SubscriptionId=tostring(''),
+_TimeReceived=todatetime(now())
+}
+
+.alter table WindowsEvent policy update @'[{"Source": "WindowsEventRaw", "Query": "WindowsEventExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table WindowsEvent policy update @'[{"Source": "WindowsEventRaw", "Query": "WindowsEventExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

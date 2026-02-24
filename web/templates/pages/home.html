@@ -1,0 +1,403 @@
+<!-- Home Dashboard -->
+<div class="flex flex-col h-full bg-gray-50" x-data="homeDashboard()" x-init="load()">
+
+    <!-- Page Header -->
+    <div class="h-12 bg-white border-b border-gray-300 flex items-center px-6">
+        <h2 class="text-lg font-semibold text-gray-900">Kustainer UI</h2>
+        <span class="ml-3 text-xs text-gray-400" x-show="loaded" x-cloak x-text="'v' + version"></span>
+    </div>
+
+    <!-- Content -->
+    <div class="flex-1 overflow-auto p-6">
+        <div class="max-w-5xl mx-auto space-y-6">
+
+            <!-- Status Strip -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <!-- Engine -->
+                <div class="bg-white rounded-lg border border-gray-200 px-4 py-3">
+                    <div class="text-[10px] uppercase tracking-wider text-gray-400 mb-1">Engine</div>
+                    <div class="flex items-center" id="status-engine">
+                        <span class="inline-block w-16 h-4 bg-gray-100 rounded animate-pulse"></span>
+                    </div>
+                </div>
+                <!-- Databases -->
+                <div class="bg-white rounded-lg border border-gray-200 px-4 py-3">
+                    <div class="text-[10px] uppercase tracking-wider text-gray-400 mb-1">Databases</div>
+                    <div class="flex items-center" id="status-databases">
+                        <span class="inline-block w-24 h-4 bg-gray-100 rounded animate-pulse"></span>
+                    </div>
+                </div>
+                <!-- Connections -->
+                <div class="bg-white rounded-lg border border-gray-200 px-4 py-3">
+                    <div class="text-[10px] uppercase tracking-wider text-gray-400 mb-1">Connections</div>
+                    <div class="flex items-center" id="status-connections">
+                        <span class="inline-block w-20 h-4 bg-gray-100 rounded animate-pulse"></span>
+                    </div>
+                </div>
+                <!-- Last Harvest -->
+                <div class="bg-white rounded-lg border border-gray-200 px-4 py-3">
+                    <div class="text-[10px] uppercase tracking-wider text-gray-400 mb-1">Last Harvest</div>
+                    <div class="flex items-center" id="status-harvest">
+                        <span class="inline-block w-20 h-4 bg-gray-100 rounded animate-pulse"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div id="quick-actions" class="grid grid-cols-1 md:grid-cols-3 gap-3" x-show="loaded" x-cloak>
+                <template x-for="action in actions" :key="action.label">
+                    <a :href="action.href"
+                       class="flex items-center gap-3 bg-white rounded-lg border border-gray-200 px-4 py-3 hover:border-blue-400 hover:shadow-sm transition-all">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                             :class="action.iconBg">
+                            <span class="text-base" x-text="action.icon"></span>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-sm font-medium text-gray-900" x-text="action.label"></div>
+                            <div class="text-xs text-gray-500 truncate" x-text="action.desc"></div>
+                        </div>
+                    </a>
+                </template>
+            </div>
+
+            <!-- Two-column body -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                <!-- Recent Queries (2/3 width) -->
+                <div class="lg:col-span-2 bg-white rounded-lg border border-gray-200">
+                    <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                        <h3 class="text-sm font-semibold text-gray-700">Recent Queries</h3>
+                        <a href="/query" class="text-xs text-blue-600 hover:text-blue-800">Open editor →</a>
+                    </div>
+                    <div id="recent-queries">
+                        <!-- Loading skeleton -->
+                        <div class="divide-y divide-gray-50">
+                            <template x-for="i in 5" :key="i">
+                                <div class="px-4 py-3">
+                                    <div class="w-3/4 h-3 bg-gray-100 rounded animate-pulse mb-2"></div>
+                                    <div class="w-1/3 h-2 bg-gray-50 rounded animate-pulse"></div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Databases summary (1/3 width) -->
+                <div class="bg-white rounded-lg border border-gray-200">
+                    <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                        <h3 class="text-sm font-semibold text-gray-700">Databases</h3>
+                        <a href="/databases" class="text-xs text-blue-600 hover:text-blue-800">Manage →</a>
+                    </div>
+                    <div id="db-summary">
+                        <div class="px-4 py-3 space-y-3">
+                            <template x-for="i in 2" :key="i">
+                                <div>
+                                    <div class="w-1/2 h-3 bg-gray-100 rounded animate-pulse mb-2"></div>
+                                    <div class="w-2/3 h-2 bg-gray-50 rounded animate-pulse"></div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Getting Started — only when no databases -->
+            <div x-show="showGettingStarted" x-cloak
+                 class="bg-blue-50 border border-blue-200 rounded-lg p-6">
+                <h4 class="font-semibold text-blue-900 mb-3">Getting Started</h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-blue-800">
+                    <div class="flex items-start gap-2">
+                        <span class="text-blue-400 font-bold mt-0.5">1</span>
+                        <div>
+                            <div class="font-medium">Create a database</div>
+                            <div class="text-blue-600 text-xs mt-0.5">Persistent or volatile storage for your KQL data</div>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-blue-400 font-bold mt-0.5">2</span>
+                        <div>
+                            <div class="font-medium">Import or harvest data</div>
+                            <div class="text-blue-600 text-xs mt-0.5">CSV/JSON import, or connect to Azure and harvest live data</div>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-blue-400 font-bold mt-0.5">3</span>
+                        <div>
+                            <div class="font-medium">Query with KQL</div>
+                            <div class="text-blue-600 text-xs mt-0.5">Full KQL editor with IntelliSense, visualization, and export</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+function homeDashboard() {
+    return {
+        loaded: false,
+        version: '',
+        actions: [],
+        showGettingStarted: false,
+        dbData: [],
+        
+        fmtNum(n) { return n != null ? n.toLocaleString() : '—'; },
+        fmtSize(mb) {
+            if (mb == null || mb === 0) return '0';
+            if (mb >= 1024) return (mb / 1024).toFixed(1) + ' GB';
+            if (mb >= 1) return mb.toFixed(0) + ' MB';
+            return (mb * 1024).toFixed(0) + ' KB';
+        },
+        timeAgo(dateStr) {
+            if (!dateStr) return 'never';
+            const diff = Date.now() - new Date(dateStr).getTime();
+            const mins = Math.floor(diff / 60000);
+            if (mins < 1) return 'just now';
+            if (mins < 60) return mins + 'm ago';
+            const hrs = Math.floor(mins / 60);
+            if (hrs < 24) return hrs + 'h ago';
+            const days = Math.floor(hrs / 24);
+            return days + 'd ago';
+        },
+        truncateQuery(q, max) {
+            if (!q) return '';
+            // Collapse whitespace
+            q = q.replace(/\s+/g, ' ').trim();
+            return q.length > max ? q.substring(0, max) + '…' : q;
+        },
+
+        async load() {
+            // Fire all requests in parallel
+            const [healthRes, dbRes, histRes, connRes] = await Promise.allSettled([
+                fetch('/api/health').then(r => r.json()),
+                fetch('/api/databases/overview').then(r => r.json()),
+                fetch('/api/history?limit=8').then(r => r.json()),
+                fetch('/api/connections').then(r => r.json())
+            ]);
+
+            const health = healthRes.status === 'fulfilled' ? healthRes.value : {};
+            const databases = dbRes.status === 'fulfilled' ? dbRes.value : [];
+            const history = histRes.status === 'fulfilled' ? histRes.value : [];
+            const connections = connRes.status === 'fulfilled' ? connRes.value : [];
+
+            this.version = health.config?.version || 'dev';
+            this.dbData = databases;
+
+            // Hydrate status strip
+            this.hydrateEngine(health);
+            this.hydrateDatabases(databases);
+            this.hydrateConnections(connections);
+            this.hydrateHarvest(health);
+
+            // Hydrate body
+            this.hydrateHistory(history);
+            this.hydrateDbSummary(databases);
+
+            // Build contextual actions
+            this.buildActions(health, databases, connections);
+
+            // Show getting started only if truly empty
+            this.showGettingStarted = databases.length === 0;
+            this.loaded = true;
+        },
+
+        set(id, html) {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = html;
+        },
+
+        hydrateEngine(health) {
+            const s = health.kustainer?.status;
+            const url = health.kustainer?.url || '';
+            if (s === 'connected') {
+                this.set('status-engine', '<span class="w-2 h-2 rounded-full bg-green-500 mr-2"></span><span class="text-sm text-gray-900" title="' + this.escapeHtml(url) + '">Connected</span>');
+            } else {
+                this.set('status-engine', '<span class="w-2 h-2 rounded-full bg-red-500 mr-2"></span><span class="text-sm text-red-600" title="' + this.escapeHtml(url) + '">Disconnected</span>' +
+                    '<span class="text-[10px] text-gray-400 ml-1.5 truncate max-w-[120px] inline-block align-middle">' + this.escapeHtml(url) + '</span>');
+            }
+        },
+
+        hydrateDatabases(databases) {
+            if (databases.length === 0) {
+                this.set('status-databases', '<span class="text-sm text-gray-400">None</span>');
+                return;
+            }
+            const totalRows = databases.reduce((s, d) => s + (d.rows || 0), 0);
+            this.set('status-databases',
+                '<span class="text-sm text-gray-900">' + databases.length + ' database' + (databases.length > 1 ? 's' : '') +
+                '</span><span class="text-xs text-gray-400 ml-1.5">' + this.fmtNum(totalRows) + ' rows</span>');
+        },
+
+        hydrateConnections(connections) {
+            if (connections.length === 0) {
+                this.set('status-connections', '<span class="text-sm text-gray-400">None configured</span>');
+                return;
+            }
+            this.set('status-connections',
+                '<span class="text-sm text-gray-900">' + connections.length + ' configured</span>');
+        },
+
+        hydrateHarvest(health) {
+            const h = health.harvest;
+            if (!h || h.status === 'not_configured') {
+                this.set('status-harvest', '<span class="text-sm text-gray-400">Not configured</span>');
+                return;
+            }
+            if (h.last_run) {
+                const ago = this.timeAgo(h.last_run);
+                const records = h.records ? ' · ' + this.fmtNum(h.records) + ' records' : '';
+                // Stale warning if > 7 days
+                const diff = Date.now() - new Date(h.last_run).getTime();
+                const stale = diff > 7 * 24 * 60 * 60 * 1000;
+                const color = stale ? 'text-amber-600' : 'text-gray-900';
+                const warn = stale ? ' <span class="text-amber-500 text-xs">stale</span>' : '';
+                this.set('status-harvest',
+                    '<span class="text-sm ' + color + '">' + ago + records + '</span>' + warn);
+            } else {
+                this.set('status-harvest', '<span class="text-sm text-gray-400">Never run</span>');
+            }
+        },
+
+        hydrateHistory(history) {
+            if (!history || history.length === 0) {
+                this.set('recent-queries',
+                    '<div class="px-4 py-8 text-center text-gray-400 text-sm">No queries yet. <a href="/query" class="text-blue-600 hover:text-blue-800">Open the editor</a> to get started.</div>');
+                return;
+            }
+            let html = '<div class="divide-y divide-gray-50">';
+            for (const entry of history) {
+                const q = this.truncateQuery(entry.query, 120);
+                const db = entry.database || '';
+                const ago = this.timeAgo(entry.executed_at);
+                const rows = entry.row_count != null ? entry.row_count.toLocaleString() + ' rows' : '';
+                const dur = entry.duration_ms != null ? entry.duration_ms + 'ms' : '';
+                const meta = [db, rows, dur, ago].filter(Boolean).join(' · ');
+                const isErr = entry.status === 'error';
+                const encodedQuery = encodeURIComponent(entry.query);
+                const encodedDb = encodeURIComponent(db);
+
+                html += '<a href="/query?database=' + encodedDb + '&query=' + encodedQuery + '" ' +
+                    'class="block px-4 py-2.5 hover:bg-gray-50 transition-colors">' +
+                    '<div class="text-xs font-mono truncate ' + (isErr ? 'text-red-600' : 'text-gray-700') + '">' +
+                    this.escapeHtml(q) + '</div>' +
+                    '<div class="text-[10px] text-gray-400 mt-0.5">' + this.escapeHtml(meta) + '</div>' +
+                    '</a>';
+            }
+            html += '</div>';
+            this.set('recent-queries', html);
+        },
+
+        hydrateDbSummary(databases) {
+            if (databases.length === 0) {
+                this.set('db-summary',
+                    '<div class="px-4 py-8 text-center text-gray-400 text-sm">No databases. <a href="/databases" class="text-blue-600 hover:text-blue-800">Create one</a></div>');
+                return;
+            }
+            let html = '<div class="divide-y divide-gray-50">';
+            for (const db of databases) {
+                const ratio = (db.original_mb && db.compressed_mb) ? (db.original_mb / db.compressed_mb).toFixed(1) + ':1' : '';
+                const health = { good: '🟢', warn: '🟡', critical: '🔴' }[db.health] || '';
+                html += '<a href="/query?database=' + encodeURIComponent(db.name) + '" class="block px-4 py-2.5 hover:bg-gray-50 transition-colors">' +
+                    '<div class="flex items-center justify-between">' +
+                    '<span class="text-sm font-medium text-gray-900">' + this.escapeHtml(db.name) + '</span>' +
+                    '<span class="text-[10px]">' + health + '</span>' +
+                    '</div>' +
+                    '<div class="text-[10px] text-gray-400 mt-0.5">' +
+                    db.tables + ' tables · ' + this.fmtNum(db.rows) + ' rows · ' + this.fmtSize(db.compressed_mb) +
+                    (ratio ? ' (' + ratio + ')' : '') +
+                    '</div></a>';
+            }
+            html += '</div>';
+            this.set('db-summary', html);
+        },
+
+        buildActions(health, databases, connections) {
+            const actions = [];
+
+            // Always: query editor (primary action)
+            actions.push({
+                href: '/query',
+                icon: '⌨',
+                iconBg: 'bg-blue-100',
+                label: 'Query Editor',
+                desc: 'Write and test KQL queries locally'
+            });
+
+            // Contextual: harvest stale or never run
+            const h = health.harvest;
+            if (h && h.last_run) {
+                const diff = Date.now() - new Date(h.last_run).getTime();
+                if (diff > 24 * 60 * 60 * 1000) {
+                    actions.push({
+                        href: '/harvester',
+                        icon: '↓',
+                        iconBg: 'bg-amber-100',
+                        label: 'Refresh Harvest',
+                        desc: 'Data is ' + this.timeAgo(h.last_run) + ' — harvest fresh data'
+                    });
+                }
+            } else if (connections.length > 0) {
+                actions.push({
+                    href: '/harvester',
+                    icon: '↓',
+                    iconBg: 'bg-green-100',
+                    label: 'Harvest Data',
+                    desc: 'Pull data from Azure into your local database'
+                });
+            }
+
+            // Contextual: compaction needed
+            const bloated = databases.find(d => d.health === 'critical' || d.health === 'warn');
+            if (bloated) {
+                actions.push({
+                    href: '/databases',
+                    icon: '⚡',
+                    iconBg: 'bg-purple-100',
+                    label: 'Compact Databases',
+                    desc: bloated.name + ' could benefit from compaction'
+                });
+            }
+
+            // Fill remaining slots
+            if (actions.length < 3 && databases.some(d => d.rows > 0)) {
+                actions.push({
+                    href: '/security-graph',
+                    icon: '◎',
+                    iconBg: 'bg-indigo-100',
+                    label: 'Security Graph',
+                    desc: 'Explore identity and access relationships'
+                });
+            }
+            if (actions.length < 3) {
+                if (connections.length === 0) {
+                    actions.push({
+                        href: '/data-sources#connections',
+                        icon: '🔗',
+                        iconBg: 'bg-green-100',
+                        label: 'Connect to Azure',
+                        desc: 'Set up connections to harvest real data'
+                    });
+                } else {
+                    actions.push({
+                        href: '/data-sources',
+                        icon: '📂',
+                        iconBg: 'bg-gray-100',
+                        label: 'Data Sources',
+                        desc: 'Import files or manage connections'
+                    });
+                }
+            }
+
+            this.actions = actions.slice(0, 3);
+        },
+
+        escapeHtml(s) {
+            const d = document.createElement('div');
+            d.textContent = s;
+            return d.innerHTML;
+        }
+    };
+}
+</script>

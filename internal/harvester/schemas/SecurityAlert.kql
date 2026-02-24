@@ -1,0 +1,96 @@
+
+.create-merge table SecurityAlertRaw (records:dynamic)
+
+.create-or-alter table SecurityAlertRaw ingestion json mapping 'SecurityAlertRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table SecurityAlert(
+TenantId:string,
+TimeGenerated:datetime,
+DisplayName:string,
+AlertName:string,
+AlertSeverity:string,
+Description:string,
+ProviderName:string,
+VendorName:string,
+VendorOriginalId:string,
+SystemAlertId:string,
+ResourceId:string,
+SourceComputerId:string,
+AlertType:string,
+ConfidenceLevel:string,
+ConfidenceScore:real,
+IsIncident:bool,
+StartTime:datetime,
+EndTime:datetime,
+ProcessingEndTime:datetime,
+RemediationSteps:string,
+ExtendedProperties:string,
+Entities:string,
+SourceSystem:string,
+WorkspaceSubscriptionId:string,
+WorkspaceResourceGroup:string,
+ExtendedLinks:string,
+ProductName:string,
+ProductComponentName:string,
+AlertLink:string,
+Status:string,
+CompromisedEntity:string,
+Tactics:string,
+Techniques:string,
+SubTechniques:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function SecurityAlertExpand {
+SecurityAlertRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+DisplayName=tostring(events.DisplayName),
+AlertName=tostring(events.AlertName),
+AlertSeverity=tostring(events.AlertSeverity),
+Description=tostring(events.Description),
+ProviderName=tostring(events.ProviderName),
+VendorName=tostring(events.VendorName),
+VendorOriginalId=tostring(events.VendorOriginalId),
+SystemAlertId=tostring(events.SystemAlertId),
+ResourceId=tostring(events.ResourceId),
+SourceComputerId=tostring(events.SourceComputerId),
+AlertType=tostring(events.AlertType),
+ConfidenceLevel=tostring(events.ConfidenceLevel),
+ConfidenceScore=toreal(events.ConfidenceScore),
+IsIncident=tobool(events.IsIncident),
+StartTime=todatetime(events.StartTime),
+EndTime=todatetime(events.EndTime),
+ProcessingEndTime=todatetime(events.ProcessingEndTime),
+RemediationSteps=tostring(events.RemediationSteps),
+ExtendedProperties=tostring(events.ExtendedProperties),
+Entities=tostring(events.Entities),
+SourceSystem=tostring(events.SourceSystem),
+WorkspaceSubscriptionId=tostring(events.WorkspaceSubscriptionId),
+WorkspaceResourceGroup=tostring(events.WorkspaceResourceGroup),
+ExtendedLinks=tostring(events.ExtendedLinks),
+ProductName=tostring(events.ProductName),
+ProductComponentName=tostring(events.ProductComponentName),
+AlertLink=tostring(events.AlertLink),
+Status=tostring(events.Status),
+CompromisedEntity=tostring(events.CompromisedEntity),
+Tactics=tostring(events.Tactics),
+Techniques=tostring(events.Techniques),
+SubTechniques=tostring(events.SubTechniques),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table SecurityAlert policy update @'[{"Source": "SecurityAlertRaw", "Query": "SecurityAlertExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table SecurityAlert policy update @'[{"Source": "SecurityAlertRaw", "Query": "SecurityAlertExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

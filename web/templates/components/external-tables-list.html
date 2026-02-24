@@ -1,0 +1,68 @@
+<!-- External Tables List (HTMX fragment) -->
+{{if .ExternalTables}}
+<div class="space-y-3">
+    {{range .ExternalTables}}
+    <div class="border border-gray-200 rounded-lg p-4 hover:shadow-sm transition-shadow">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center flex-1 min-w-0">
+                <div class="flex-shrink-0">
+                    <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                        <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="ml-4 flex-1 min-w-0">
+                    <div class="flex items-center">
+                        <p class="text-sm font-medium text-gray-900">{{.TableName}}</p>
+                        <span class="ml-2 text-xs px-2 py-0.5 bg-purple-100 text-purple-700 rounded">External</span>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">Database: {{.Database}}</p>
+                    {{if .ConnectionString}}
+                    <p class="text-xs text-gray-400 mt-1 truncate">{{.ConnectionString}}</p>
+                    {{end}}
+                </div>
+            </div>
+            <div class="ml-4 flex items-center space-x-2">
+                <a href="/query?database={{.Database}}&query=external_table(%22{{.TableName}}%22)%0A| take 10"
+                   class="text-sm text-blue-600 hover:text-blue-800 font-medium">
+                    Query
+                </a>
+                <div class="relative" x-data="{ open: false }">
+                    <button @click="open = !open" @click.outside="open = false"
+                            class="text-gray-400 hover:text-gray-600 p-1 rounded hover:bg-gray-100">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
+                        </svg>
+                    </button>
+                    <div x-show="open" x-cloak
+                         class="absolute right-0 mt-1 w-44 bg-white border border-gray-200 rounded-lg shadow-lg z-20 py-1">
+                        <a href="/query?database={{.Database}}&query=external_table(%22{{.TableName}}%22)%0A| take 100"
+                           class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                            Preview (100 rows)
+                        </a>
+                        <a href="/query?database={{.Database}}&query=external_table(%22{{.TableName}}%22)%0A| getschema"
+                           class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                            View Schema
+                        </a>
+                        <div class="border-t border-gray-100 my-1"></div>
+                        <button @click="open = false; window.confirmDropExternalTable('{{.Database}}', '{{.TableName}}')"
+                                class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+                            Delete Table
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {{end}}
+</div>
+{{else}}
+<div class="text-center py-12">
+    <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>
+    </svg>
+    <p class="mt-2 text-sm text-gray-600">No external tables found</p>
+    <p class="text-xs text-gray-500 mt-1">Create an external table to query data files without importing them.</p>
+</div>
+{{end}}

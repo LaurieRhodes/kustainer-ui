@@ -1,0 +1,88 @@
+
+.create-merge table SecurityIncidentRaw (records:dynamic)
+
+.create-or-alter table SecurityIncidentRaw ingestion json mapping 'SecurityIncidentRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table SecurityIncident(
+TenantId:string,
+TimeGenerated:datetime,
+IncidentName:string,
+Title:string,
+Description:string,
+Severity:string,
+Status:string,
+Classification:string,
+ClassificationComment:string,
+ClassificationReason:string,
+Owner:dynamic,
+ProviderName:string,
+ProviderIncidentId:string,
+FirstActivityTime:datetime,
+LastActivityTime:datetime,
+FirstModifiedTime:datetime,
+LastModifiedTime:datetime,
+CreatedTime:datetime,
+ClosedTime:datetime,
+IncidentNumber:int,
+RelatedAnalyticRuleIds:dynamic,
+AlertIds:dynamic,
+BookmarkIds:dynamic,
+Comments:dynamic,
+Tasks:dynamic,
+Labels:dynamic,
+IncidentUrl:string,
+AdditionalData:dynamic,
+ModifiedBy:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function SecurityIncidentExpand {
+SecurityIncidentRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+IncidentName=tostring(events.IncidentName),
+Title=tostring(events.Title),
+Description=tostring(events.Description),
+Severity=tostring(events.Severity),
+Status=tostring(events.Status),
+Classification=tostring(events.Classification),
+ClassificationComment=tostring(events.ClassificationComment),
+ClassificationReason=tostring(events.ClassificationReason),
+Owner=todynamic(events.Owner),
+ProviderName=tostring(events.ProviderName),
+ProviderIncidentId=tostring(events.ProviderIncidentId),
+FirstActivityTime=todatetime(events.FirstActivityTime),
+LastActivityTime=todatetime(events.LastActivityTime),
+FirstModifiedTime=todatetime(events.FirstModifiedTime),
+LastModifiedTime=todatetime(events.LastModifiedTime),
+CreatedTime=todatetime(events.CreatedTime),
+ClosedTime=todatetime(events.ClosedTime),
+IncidentNumber=toint(events.IncidentNumber),
+RelatedAnalyticRuleIds=todynamic(events.RelatedAnalyticRuleIds),
+AlertIds=todynamic(events.AlertIds),
+BookmarkIds=todynamic(events.BookmarkIds),
+Comments=todynamic(events.Comments),
+Tasks=todynamic(events.Tasks),
+Labels=todynamic(events.Labels),
+IncidentUrl=tostring(events.IncidentUrl),
+AdditionalData=todynamic(events.AdditionalData),
+ModifiedBy=tostring(events.ModifiedBy),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table SecurityIncident policy update @'[{"Source": "SecurityIncidentRaw", "Query": "SecurityIncidentExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table SecurityIncident policy update @'[{"Source": "SecurityIncidentRaw", "Query": "SecurityIncidentExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

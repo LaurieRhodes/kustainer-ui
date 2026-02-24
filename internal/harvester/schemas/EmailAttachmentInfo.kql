@@ -1,0 +1,64 @@
+
+.create-merge table EmailAttachmentInfoRaw (records:dynamic)
+
+.create-or-alter table EmailAttachmentInfoRaw ingestion json mapping 'EmailAttachmentInfoRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table EmailAttachmentInfo(
+TenantId:string,
+FileName:string,
+FileType:string,
+NetworkMessageId:string,
+RecipientEmailAddress:string,
+RecipientObjectId:string,
+ReportId:string,
+SHA256:string,
+SenderDisplayName:string,
+SenderObjectId:string,
+ThreatTypes:string,
+SenderFromAddress:string,
+ThreatNames:string,
+DetectionMethods:string,
+FileSize:long,
+TimeGenerated:datetime,
+Timestamp:datetime,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function EmailAttachmentInfoExpand {
+EmailAttachmentInfoRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+FileName=tostring(events.FileName),
+FileType=tostring(events.FileType),
+NetworkMessageId=tostring(events.NetworkMessageId),
+RecipientEmailAddress=tostring(events.RecipientEmailAddress),
+RecipientObjectId=tostring(events.RecipientObjectId),
+ReportId=tostring(events.ReportId),
+SHA256=tostring(events.SHA256),
+SenderDisplayName=tostring(events.SenderDisplayName),
+SenderObjectId=tostring(events.SenderObjectId),
+ThreatTypes=tostring(events.ThreatTypes),
+SenderFromAddress=tostring(events.SenderFromAddress),
+ThreatNames=tostring(events.ThreatNames),
+DetectionMethods=tostring(events.DetectionMethods),
+FileSize=tolong(events.FileSize),
+TimeGenerated=todatetime(events.TimeGenerated),
+Timestamp=todatetime(events.Timestamp),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table EmailAttachmentInfo policy update @'[{"Source": "EmailAttachmentInfoRaw", "Query": "EmailAttachmentInfoExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table EmailAttachmentInfo policy update @'[{"Source": "EmailAttachmentInfoRaw", "Query": "EmailAttachmentInfoExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

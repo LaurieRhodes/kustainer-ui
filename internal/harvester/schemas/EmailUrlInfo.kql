@@ -1,0 +1,46 @@
+
+.create-merge table EmailUrlInfoRaw (records:dynamic)
+
+.create-or-alter table EmailUrlInfoRaw ingestion json mapping 'EmailUrlInfoRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table EmailUrlInfo(
+TenantId:string,
+NetworkMessageId:string,
+ReportId:string,
+TimeGenerated:datetime,
+Timestamp:datetime,
+Url:string,
+UrlLocation:string,
+UrlDomain:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function EmailUrlInfoExpand {
+EmailUrlInfoRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+NetworkMessageId=tostring(events.NetworkMessageId),
+ReportId=tostring(events.ReportId),
+TimeGenerated=todatetime(events.TimeGenerated),
+Timestamp=todatetime(events.Timestamp),
+Url=tostring(events.Url),
+UrlLocation=tostring(events.UrlLocation),
+UrlDomain=tostring(events.UrlDomain),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table EmailUrlInfo policy update @'[{"Source": "EmailUrlInfoRaw", "Query": "EmailUrlInfoExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table EmailUrlInfo policy update @'[{"Source": "EmailUrlInfoRaw", "Query": "EmailUrlInfoExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

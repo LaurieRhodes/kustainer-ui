@@ -1,0 +1,630 @@
+<div class="flex h-full" x-data="settingsApp()" x-init="init()">
+    <!-- Left: Query List -->
+    <div class="w-80 border-r border-gray-200 flex flex-col bg-white">
+        <!-- Header -->
+        <div class="px-4 py-3 border-b border-gray-200">
+            <h2 class="text-sm font-semibold text-gray-700">Hunting Queries</h2>
+            <p class="text-xs text-gray-400 mt-0.5">Parameterised KQL templates bound to entity types</p>
+        </div>
+
+        <!-- Entity Type Filter -->
+        <div class="px-3 py-2 border-b border-gray-200 space-y-2">
+            <div class="relative">
+                <input type="text" x-model="searchFilter" placeholder="Search queries..."
+                       class="w-full pl-7 pr-3 py-1.5 text-xs border border-gray-200 rounded focus:outline-none focus:border-blue-400">
+                <svg class="w-3.5 h-3.5 absolute left-2 top-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+            </div>
+            <select x-model="entityTypeFilter" class="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:border-blue-400">
+                <option value="">All Entity Types</option>
+                <template x-for="et in entityTypes" :key="et.key">
+                    <option :value="et.key" x-text="et.icon + ' ' + et.name"></option>
+                </template>
+            </select>
+        </div>
+
+        <!-- Query List -->
+        <div class="flex-1 overflow-y-auto">
+            <template x-for="group in filteredGroups" :key="group.category">
+                <div class="border-b border-gray-100">
+                    <div class="px-3 py-1.5 bg-gray-50 text-[10px] font-bold text-gray-400 uppercase tracking-wider"
+                         x-text="group.category"></div>
+                    <template x-for="q in group.queries" :key="q.id">
+                        <div @click="selectQuery(q)"
+                             class="px-3 py-2 cursor-pointer border-l-2 transition-colors"
+                             :class="selected?.id === q.id
+                                 ? 'border-blue-500 bg-blue-50'
+                                 : 'border-transparent hover:bg-gray-50'">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-gray-700 truncate" x-text="q.label"></span>
+                                <span class="flex-shrink-0 ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full"
+                                      :class="q.builtIn
+                                          ? 'bg-gray-100 text-gray-500'
+                                          : 'bg-purple-100 text-purple-600'"
+                                      x-text="q.builtIn ? 'built-in' : 'custom'"></span>
+                            </div>
+                            <div class="flex items-center gap-1.5 mt-0.5">
+                                <span class="text-[10px] text-gray-400" x-text="q.entityTypeLabel"></span>
+                                <span class="text-[10px]">·</span>
+                                <span class="text-[10px]"
+                                      :class="q._tableAvailable ? 'text-green-500' : 'text-gray-300'"
+                                      x-text="q.table"></span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <template x-if="filteredGroups.length === 0">
+                <div class="px-4 py-8 text-center text-xs text-gray-400">No hunting queries match the filter</div>
+            </template>
+        </div>
+
+        <!-- Add Button -->
+        <div class="px-3 py-2 border-t border-gray-200">
+            <button @click="createNew()"
+                    class="w-full px-3 py-1.5 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors">
+                + New Hunting Query
+            </button>
+        </div>
+    </div>
+
+    <!-- Right: Editor / Detail -->
+    <div class="flex-1 flex flex-col bg-white">
+        <template x-if="!selected && !editing">
+            <div class="flex-1 flex items-center justify-center text-gray-400 text-sm">
+                <div class="text-center">
+                    <div class="text-4xl mb-3">🔍</div>
+                    <div class="font-medium">Hunting Query Registry</div>
+                    <div class="text-xs mt-1 max-w-sm">
+                        Parameterised KQL templates that appear in entity investigation panels.
+                        Select a query to view or edit, or create a new one.
+                    </div>
+                    <div class="mt-4 text-xs text-gray-300">
+                        <span x-text="queries.length"></span> queries registered ·
+                        <span x-text="queries.filter(q => q.builtIn).length"></span> built-in ·
+                        <span x-text="queries.filter(q => !q.builtIn).length"></span> custom
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <template x-if="selected || editing">
+            <div class="flex-1 flex flex-col overflow-hidden">
+                <!-- Editor Header -->
+                <div class="px-5 py-3 border-b border-gray-200 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-700" x-text="editing ? (form.id ? 'Edit Query' : 'New Query') : (selected ? selected.label : '')"></h3>
+                        <div class="text-xs text-gray-400 mt-0.5" x-text="editing ? 'Configure hunting query parameters' : (selected ? selected.description : '')"></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <template x-if="!editing && selected">
+                            <div class="flex gap-2">
+                                <button @click="editQuery(selected)" class="px-2.5 py-1 text-xs border border-gray-300 rounded hover:bg-gray-50">Edit</button>
+                                <button @click="duplicateQuery(selected)" class="px-2.5 py-1 text-xs border border-gray-300 rounded hover:bg-gray-50">Duplicate</button>
+                                <template x-if="!selected.builtIn">
+                                    <button @click="deleteQuery(selected)" class="px-2.5 py-1 text-xs border border-red-300 text-red-600 rounded hover:bg-red-50">Delete</button>
+                                </template>
+                            </div>
+                        </template>
+                        <template x-if="editing">
+                            <div class="flex gap-2">
+                                <button @click="cancelEdit()" class="px-2.5 py-1 text-xs border border-gray-300 rounded hover:bg-gray-50">Cancel</button>
+                                <button @click="saveQuery()" class="px-2.5 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700">Save</button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- View Mode -->
+                <template x-if="!editing && selected">
+                    <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+                        <!-- Metadata -->
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Entity Type</div>
+                                <div class="text-xs text-gray-700" x-text="selected.entityTypeLabel"></div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Category</div>
+                                <div class="text-xs text-gray-700" x-text="selected.category"></div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Table Dependency</div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full" :class="selected._tableAvailable ? 'bg-green-400' : 'bg-gray-300'"></span>
+                                    <span class="text-xs text-gray-700" x-text="selected.table"></span>
+                                    <span class="text-[10px] text-gray-400" x-text="selected._tableAvailable ? 'Available' : 'Not connected'"></span>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Type</div>
+                                <span class="text-xs px-2 py-0.5 rounded-full"
+                                      :class="selected.builtIn ? 'bg-gray-100 text-gray-600' : 'bg-purple-100 text-purple-600'"
+                                      x-text="selected.builtIn ? 'Built-in' : 'Custom'"></span>
+                            </div>
+                        </div>
+
+                        <!-- Parameters -->
+                        <div>
+                            <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Parameters</div>
+                            <template x-if="selected.parameters && selected.parameters.length > 0">
+                                <div class="border border-gray-200 rounded overflow-hidden">
+                                    <table class="w-full text-xs">
+                                        <thead class="bg-gray-50">
+                                            <tr>
+                                                <th class="px-3 py-1.5 text-left font-medium text-gray-500">Parameter</th>
+                                                <th class="px-3 py-1.5 text-left font-medium text-gray-500">Source Field</th>
+                                                <th class="px-3 py-1.5 text-left font-medium text-gray-500">Fallback</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="p in selected.parameters" :key="p.name">
+                                                <tr class="border-t border-gray-100">
+                                                    <td class="px-3 py-1.5 font-mono text-purple-600" x-text="'[[' + p.name + ']]'"></td>
+                                                    <td class="px-3 py-1.5 text-gray-700" x-text="p.source"></td>
+                                                    <td class="px-3 py-1.5 text-gray-400" x-text="p.fallback || '—'"></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </template>
+                            <template x-if="!selected.parameters || selected.parameters.length === 0">
+                                <div class="text-xs text-gray-400">No parameters defined</div>
+                            </template>
+                        </div>
+
+                        <!-- KQL Template -->
+                        <div>
+                            <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">KQL Template</div>
+                            <pre class="bg-gray-900 text-green-400 text-xs p-4 rounded overflow-x-auto font-mono leading-relaxed whitespace-pre-wrap"
+                                 x-text="selected.kqlTemplate"></pre>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- Edit Mode -->
+                <template x-if="editing">
+                    <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+                        <!-- Basic Fields -->
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Label</label>
+                                <input type="text" x-model="form.label"
+                                       class="mt-1 w-full px-3 py-1.5 text-xs border border-gray-200 rounded focus:outline-none focus:border-blue-400"
+                                       placeholder="e.g. Failed logon hosts">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Category</label>
+                                <input type="text" x-model="form.category"
+                                       class="mt-1 w-full px-3 py-1.5 text-xs border border-gray-200 rounded focus:outline-none focus:border-blue-400"
+                                       placeholder="e.g. Authentication">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Entity Type</label>
+                                <select x-model="form.entityType"
+                                        class="mt-1 w-full px-3 py-1.5 text-xs border border-gray-200 rounded focus:outline-none focus:border-blue-400">
+                                    <template x-for="et in entityTypes" :key="et.key">
+                                        <option :value="et.key" x-text="et.icon + ' ' + et.name"></option>
+                                    </template>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Table Dependency</label>
+                                <input type="text" x-model="form.table"
+                                       class="mt-1 w-full px-3 py-1.5 text-xs border border-gray-200 rounded focus:outline-none focus:border-blue-400"
+                                       placeholder="e.g. SecurityEvent">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Description</label>
+                            <input type="text" x-model="form.description"
+                                   class="mt-1 w-full px-3 py-1.5 text-xs border border-gray-200 rounded focus:outline-none focus:border-blue-400"
+                                   placeholder="What does this query help investigate?">
+                        </div>
+
+                        <!-- Parameters -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Parameters</label>
+                                <button @click="form.parameters.push({name:'', source:'', fallback:''})"
+                                        class="text-[10px] text-blue-600 hover:text-blue-800">+ Add</button>
+                            </div>
+                            <template x-for="(p, idx) in form.parameters" :key="idx">
+                                <div class="flex gap-2 mb-1.5 items-center">
+                                    <input type="text" x-model="p.name" placeholder="Parameter name"
+                                           class="flex-1 px-2 py-1 text-xs border border-gray-200 rounded font-mono">
+                                    <input type="text" x-model="p.source" placeholder="Source field"
+                                           class="flex-1 px-2 py-1 text-xs border border-gray-200 rounded">
+                                    <input type="text" x-model="p.fallback" placeholder="Fallback"
+                                           class="flex-1 px-2 py-1 text-xs border border-gray-200 rounded">
+                                    <button @click="form.parameters.splice(idx, 1)" class="text-red-400 hover:text-red-600 text-xs">✕</button>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- KQL Template -->
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">KQL Template</label>
+                            <div class="text-[10px] text-gray-400 mb-1">Use <code class="bg-gray-100 px-1 rounded">[[ParameterName]]</code> for entity-bound values</div>
+                            <textarea x-model="form.kqlTemplate" rows="14"
+                                      class="mt-1 w-full px-3 py-2 text-xs border border-gray-200 rounded font-mono bg-gray-50 focus:outline-none focus:border-blue-400 leading-relaxed"
+                                      placeholder="SecurityEvent&#10;| where EventID == 4625&#10;| where tolower(Account) contains tolower('[[Account_Name]]')&#10;| summarize count() by Computer&#10;| top 10 by count_ desc"></textarea>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </div>
+</div>
+
+<script>
+function settingsApp() {
+    return {
+        queries: [],
+        selected: null,
+        editing: false,
+        searchFilter: '',
+        entityTypeFilter: '',
+        form: {},
+        availableTables: new Set(),
+
+        entityTypes: [
+            { key: 'user-account',       name: 'User Account',       icon: '👤' },
+            { key: 'service-account',    name: 'Service Account',    icon: '⚙️' },
+            { key: 'group',             name: 'Group',              icon: '👥' },
+            { key: 'application',       name: 'Application',        icon: '📱' },
+            { key: 'access-role',       name: 'Access Role',        icon: '🎭' },
+            { key: 'identity-credential', name: 'Identity Credential', icon: '🔑' },
+            { key: 'virtual-machine',   name: 'Virtual Machine',    icon: '🖥️' },
+            { key: 'ip-address',        name: 'IP Address',         icon: '🌐' },
+            { key: 'host',             name: 'Host',               icon: '💻' },
+            { key: 'azure-resource',    name: 'Azure Resource',     icon: '☁️' },
+            { key: 'process',          name: 'Process',            icon: '⚡' },
+            { key: 'file',             name: 'File',               icon: '📄' },
+            { key: 'network-connection', name: 'Network Connection', icon: '🔗' },
+        ],
+
+        get filteredGroups() {
+            const search = (this.searchFilter || '').toLowerCase();
+            const etFilter = this.entityTypeFilter;
+
+            let filtered = this.queries.filter(q => {
+                if (etFilter && q.entityType !== etFilter) return false;
+                if (search && !q.label.toLowerCase().includes(search)
+                    && !(q.description || '').toLowerCase().includes(search)
+                    && !q.table.toLowerCase().includes(search)) return false;
+                return true;
+            });
+
+            // Group by category
+            const groups = {};
+            for (const q of filtered) {
+                const cat = q.category || 'Uncategorised';
+                if (!groups[cat]) groups[cat] = { category: cat, queries: [] };
+                groups[cat].queries.push(q);
+            }
+            return Object.values(groups)
+                .sort((a, b) => a.category.localeCompare(b.category))
+                .map(g => { g.queries.sort((a, b) => a.label.localeCompare(b.label)); return g; });
+        },
+
+        async init() {
+            this.queries = this._builtInQueries();
+            this._loadCustomQueries();
+            this._resolveEntityLabels();
+            await this._checkTableAvailability();
+        },
+
+        _resolveEntityLabels() {
+            const etMap = {};
+            for (const et of this.entityTypes) etMap[et.key] = et.icon + ' ' + et.name;
+            for (const q of this.queries) {
+                q.entityTypeLabel = etMap[q.entityType] || q.entityType;
+            }
+        },
+
+        async _checkTableAvailability() {
+            try {
+                const db = document.querySelector('[x-data]')?.__x?.$data?.selectedDatabase
+                    || document.cookie.split(';').find(c => c.trim().startsWith('selectedDb='))?.split('=')[1]
+                    || '';
+                if (!db) return;
+                const resp = await fetch('/api/databases/' + encodeURIComponent(db) + '/tables');
+                if (!resp.ok) return;
+                const tables = await resp.json();
+                this.availableTables = new Set((tables || []).map(t => t.Name || t.name));
+                for (const q of this.queries) {
+                    q._tableAvailable = this.availableTables.has(q.table);
+                }
+            } catch (e) {
+                console.warn('Could not check table availability:', e);
+            }
+        },
+
+        selectQuery(q) { this.selected = q; this.editing = false; },
+
+        editQuery(q) { this.form = JSON.parse(JSON.stringify(q)); this.editing = true; },
+
+        duplicateQuery(q) {
+            const dup = JSON.parse(JSON.stringify(q));
+            dup.id = 'custom-' + Date.now();
+            dup.label = q.label + ' (copy)';
+            dup.builtIn = false;
+            this.form = dup;
+            this.editing = true;
+        },
+
+        createNew() {
+            this.form = {
+                id: 'custom-' + Date.now(),
+                entityType: this.entityTypeFilter || 'user-account',
+                label: '', description: '', table: '', category: '',
+                kqlTemplate: '',
+                parameters: [{ name: '', source: '', fallback: '' }],
+                builtIn: false,
+            };
+            this.selected = null;
+            this.editing = true;
+        },
+
+        saveQuery() {
+            if (!this.form.label || !this.form.kqlTemplate) return;
+            this.form._tableAvailable = this.availableTables.has(this.form.table);
+            const et = this.entityTypes.find(e => e.key === this.form.entityType);
+            this.form.entityTypeLabel = et ? et.icon + ' ' + et.name : this.form.entityType;
+            this.form.parameters = (this.form.parameters || []).filter(p => p.name);
+            const existing = this.queries.findIndex(q => q.id === this.form.id);
+            if (existing >= 0) { this.queries[existing] = { ...this.form }; }
+            else { this.queries.push({ ...this.form }); }
+            this._persistCustomQueries();
+            this.selected = this.queries.find(q => q.id === this.form.id);
+            this.editing = false;
+        },
+
+        deleteQuery(q) {
+            if (q.builtIn || !confirm('Delete "' + q.label + '"?')) return;
+            this.queries = this.queries.filter(qq => qq.id !== q.id);
+            this._persistCustomQueries();
+            this.selected = null;
+        },
+
+        cancelEdit() { this.editing = false; if (!this.selected) this.form = {}; },
+
+        _persistCustomQueries() {
+            const custom = this.queries.filter(q => !q.builtIn);
+            try { localStorage.setItem('kustainer_hunting_queries', JSON.stringify(custom)); } catch (e) {}
+        },
+
+        _loadCustomQueries() {
+            try {
+                const saved = localStorage.getItem('kustainer_hunting_queries');
+                if (saved) {
+                    const custom = JSON.parse(saved);
+                    for (const q of custom) {
+                        if (!this.queries.find(qq => qq.id === q.id)) this.queries.push(q);
+                    }
+                }
+            } catch (e) {}
+        },
+
+        _builtInQueries() {
+            return [
+                // ═══ USER ACCOUNT — Authentication ═══
+                {
+                    id: 'builtin-account-failed-logons', entityType: 'user-account',
+                    label: 'Failed logon hosts',
+                    description: 'Hosts where this account had failed Windows logons',
+                    table: 'SecurityEvent', category: 'Authentication', builtIn: true,
+                    parameters: [{ name: 'Account_Name', source: 'DisplayName', fallback: 'UserPrincipalName' }],
+                    kqlTemplate: 'SecurityEvent\n| where EventID == 4625\n| where AccountType == \'User\'\n| where tolower(Account) contains tolower(\'[[Account_Name]]\')\n| summarize FailCount=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated) by Computer\n| top 10 by FailCount desc',
+                },
+                {
+                    id: 'builtin-account-successful-logons', entityType: 'user-account',
+                    label: 'Successful logon hosts',
+                    description: 'Hosts where this account had successful Windows logons',
+                    table: 'SecurityEvent', category: 'Authentication', builtIn: true,
+                    parameters: [{ name: 'Account_Name', source: 'DisplayName', fallback: 'UserPrincipalName' }],
+                    kqlTemplate: 'SecurityEvent\n| where EventID == 4624\n| where AccountType == \'User\'\n| where tolower(Account) contains tolower(\'[[Account_Name]]\')\n| summarize LogonCount=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated) by Computer, LogonTypeName\n| top 10 by LogonCount desc',
+                },
+                {
+                    id: 'builtin-account-signin-hosts', entityType: 'user-account',
+                    label: 'Entra sign-in devices',
+                    description: 'Devices this account signed into via Entra ID',
+                    table: 'SigninLogs', category: 'Authentication', builtIn: true,
+                    parameters: [{ name: 'Account_Name', source: 'UserPrincipalName', fallback: 'DisplayName' }],
+                    kqlTemplate: 'SigninLogs\n| where UserPrincipalName contains \'[[Account_Name]]\'\n| extend Device = tostring(DeviceDetail.displayName), OS = tostring(DeviceDetail.operatingSystem), Browser = tostring(DeviceDetail.browser)\n| summarize SignIns=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated), Apps=make_set(AppDisplayName, 5) by Device, OS, Browser\n| top 10 by SignIns desc',
+                },
+                {
+                    id: 'builtin-account-rare-ips', entityType: 'user-account',
+                    label: 'IPs from rare locations',
+                    description: 'Sign-in IPs from locations this account rarely uses',
+                    table: 'SigninLogs', category: 'Authentication', builtIn: true,
+                    parameters: [{ name: 'UPN', source: 'UserPrincipalName', fallback: '' }],
+                    kqlTemplate: 'let _allSignins = SigninLogs\n| where UserPrincipalName =~ \'[[UPN]]\'\n| extend City = tostring(LocationDetails.city), State = tostring(LocationDetails.state);\nlet _locationCounts = _allSignins\n| summarize Count=count() by Location, City, State, IPAddress\n| extend Total = toscalar(_allSignins | count);\n_locationCounts\n| extend PctOfActivity = round(100.0 * Count / Total, 1)\n| where PctOfActivity < 10\n| project IPAddress, Location, City, State, Count, PctOfActivity\n| sort by PctOfActivity asc\n| take 10',
+                },
+                // ═══ USER ACCOUNT — Alerts & Activity ═══
+                {
+                    id: 'builtin-account-related-alerts', entityType: 'user-account',
+                    label: 'Related security alerts',
+                    description: 'Security alerts where this account is referenced as an entity',
+                    table: 'SecurityAlert', category: 'Alerts', builtIn: true,
+                    parameters: [{ name: 'Account_Name', source: 'DisplayName', fallback: 'UserPrincipalName' }],
+                    kqlTemplate: 'SecurityAlert\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| extend entities = todynamic(Entities)\n| mv-expand entities\n| where entities[\'Type\'] == \'account\' and entities[\'Name\'] =~ \'[[Account_Name]]\'\n| project TimeGenerated, AlertName, AlertSeverity, Description, Status, ProviderName\n| sort by TimeGenerated desc\n| take 20',
+                },
+                {
+                    id: 'builtin-account-office-activity', entityType: 'user-account',
+                    label: 'Office 365 activity IPs',
+                    description: 'IP addresses used by this account in Office 365',
+                    table: 'OfficeActivity', category: 'Activity', builtIn: true,
+                    parameters: [{ name: 'UPN', source: 'UserPrincipalName', fallback: '' }],
+                    kqlTemplate: 'OfficeActivity\n| where UserId =~ \'[[UPN]]\'\n| summarize Operations=make_set(Operation, 10), Count=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated) by ClientIP\n| sort by Count desc\n| take 10',
+                },
+                {
+                    id: 'builtin-account-new-resource', entityType: 'user-account',
+                    label: 'New resource access (UEBA)',
+                    description: 'Resources this account accessed for the first time',
+                    table: 'BehaviorAnalytics', category: 'Activity', builtIn: true,
+                    parameters: [{ name: 'Account_Name', source: 'DisplayName', fallback: 'UserPrincipalName' }],
+                    kqlTemplate: 'BehaviorAnalytics\n| where ActionType == "ResourceAccess"\n| where tobool(ActivityInsights.FirstTimeUserLoggedOnToDevice)\n| where UserName =~ \'[[Account_Name]]\'\n| project TimeGenerated, DestinationDevice, DevicesInsights, ActivityInsights\n| top 10 by TimeGenerated desc',
+                },
+                {
+                    id: 'builtin-account-services', entityType: 'user-account',
+                    label: 'Services created by account',
+                    description: 'Windows services created by this account (Event ID 7045)',
+                    table: 'Event', category: 'Activity', builtIn: true,
+                    parameters: [{ name: 'Account_Name', source: 'DisplayName', fallback: '' }],
+                    kqlTemplate: 'Event\n| where EventID == 7045\n| extend EventDataParse = parse_xml(EventData)\n| extend ServiceName = tostring(EventDataParse.DataItem.EventData.Data[0][\'#text\']),\n    ImagePath = tostring(EventDataParse.DataItem.EventData.Data[1][\'#text\'])\n| where UserName has \'[[Account_Name]]\'\n| project TimeGenerated, Computer, ServiceName, ImagePath\n| top 10 by TimeGenerated desc',
+                },
+                // ═══ IP ADDRESS ═══
+                {
+                    id: 'builtin-ip-assigned-host', entityType: 'ip-address',
+                    label: 'Host assigned with IP',
+                    description: 'Hosts that have reported this IP via Heartbeat',
+                    table: 'Heartbeat', category: 'Resolution', builtIn: true,
+                    parameters: [{ name: 'IP_Address', source: 'Address', fallback: 'IPAddress' }],
+                    kqlTemplate: 'Heartbeat\n| where ComputerIP == \'[[IP_Address]]\'\n| summarize arg_max(TimeGenerated, *) by Computer\n| project TimeGenerated, Computer, ComputerIP, OSType, OSName, Version',
+                },
+                {
+                    id: 'builtin-ip-related-alerts', entityType: 'ip-address',
+                    label: 'Related security alerts',
+                    description: 'Security alerts referencing this IP address',
+                    table: 'SecurityAlert', category: 'Alerts', builtIn: true,
+                    parameters: [{ name: 'IP_Address', source: 'Address', fallback: 'IPAddress' }],
+                    kqlTemplate: 'SecurityAlert\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| extend entities = todynamic(Entities)\n| mv-expand entities\n| where entities[\'Type\'] == \'ip\' and entities[\'Address\'] == \'[[IP_Address]]\'\n| project TimeGenerated, AlertName, AlertSeverity, Description, Status, ProviderName\n| sort by TimeGenerated desc\n| take 20',
+                },
+                {
+                    id: 'builtin-ip-signin-accounts', entityType: 'ip-address',
+                    label: 'Accounts signing in from IP',
+                    description: 'Accounts using this IP for Entra sign-ins',
+                    table: 'SigninLogs', category: 'Authentication', builtIn: true,
+                    parameters: [{ name: 'IP_Address', source: 'Address', fallback: 'IPAddress' }],
+                    kqlTemplate: 'SigninLogs\n| where IPAddress == \'[[IP_Address]]\'\n| summarize SignIns=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated), Apps=make_set(AppDisplayName, 5) by UserPrincipalName\n| sort by SignIns desc\n| take 20',
+                },
+                {
+                    id: 'builtin-ip-azure-activity', entityType: 'ip-address',
+                    label: 'Azure activity from IP',
+                    description: 'Azure management operations performed from this IP',
+                    table: 'AzureActivity', category: 'Activity', builtIn: true,
+                    parameters: [{ name: 'IP_Address', source: 'Address', fallback: 'IPAddress' }],
+                    kqlTemplate: 'AzureActivity\n| where CallerIpAddress == \'[[IP_Address]]\'\n| summarize OpCount=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated) by Caller, OperationNameValue, ActivityStatusValue\n| sort by OpCount desc\n| take 20',
+                },
+                {
+                    id: 'builtin-ip-dns-lookups', entityType: 'ip-address',
+                    label: 'DNS lookups for IP',
+                    description: 'Client IPs performing DNS lookups that resolved to this IP',
+                    table: 'DnsEvents', category: 'Network', builtIn: true,
+                    parameters: [{ name: 'IP_Address', source: 'Address', fallback: 'IPAddress' }],
+                    kqlTemplate: 'DnsEvents\n| where IPAddresses has \'[[IP_Address]]\'\n| summarize Lookups=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated) by ClientIP, Name\n| sort by Lookups desc\n| take 10',
+                },
+                // ═══ HOST / VIRTUAL MACHINE ═══
+                {
+                    id: 'builtin-host-related-alerts', entityType: 'virtual-machine',
+                    label: 'Related security alerts',
+                    description: 'Security alerts referencing this host',
+                    table: 'SecurityAlert', category: 'Alerts', builtIn: true,
+                    parameters: [{ name: 'HostName', source: 'Name', fallback: 'DisplayName' }],
+                    kqlTemplate: 'SecurityAlert\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| extend entities = todynamic(Entities)\n| mv-expand entities\n| where entities[\'Type\'] == \'host\' and entities[\'HostName\'] =~ \'[[HostName]]\'\n| project TimeGenerated, AlertName, AlertSeverity, Description, Status, ProviderName\n| sort by TimeGenerated desc\n| take 20',
+                },
+                {
+                    id: 'builtin-host-processes', entityType: 'virtual-machine',
+                    label: 'Processes running on host',
+                    description: 'Active processes observed on this host (Event ID 4688)',
+                    table: 'SecurityEvent', category: 'Activity', builtIn: true,
+                    parameters: [{ name: 'HostName', source: 'Name', fallback: 'DisplayName' }],
+                    kqlTemplate: 'SecurityEvent\n| where EventID == 4688\n| where Computer has \'[[HostName]]\'\n| summarize StartTime=min(TimeGenerated), EndTime=max(TimeGenerated) by Computer, Account, NewProcessName, CommandLine, ParentProcessName\n| top 10 by StartTime desc',
+                },
+                {
+                    id: 'builtin-host-account-changes', entityType: 'virtual-machine',
+                    label: 'User accounts created/deleted',
+                    description: 'Accounts created (4720) or deleted (4726) on this host',
+                    table: 'SecurityEvent', category: 'Activity', builtIn: true,
+                    parameters: [{ name: 'HostName', source: 'Name', fallback: 'DisplayName' }],
+                    kqlTemplate: 'SecurityEvent\n| where EventID == 4720 or EventID == 4726\n| where AccountType == \'User\'\n| where Computer contains \'[[HostName]]\'\n| project TimeGenerated, Computer, Activity, TargetAccount, SubjectAccount\n| sort by TimeGenerated desc\n| take 10',
+                },
+                {
+                    id: 'builtin-host-brute-force', entityType: 'virtual-machine',
+                    label: 'Brute force detection',
+                    description: 'Accounts with failed logons immediately followed by success',
+                    table: 'SecurityEvent', category: 'Authentication', builtIn: true,
+                    parameters: [{ name: 'HostName', source: 'Name', fallback: 'DisplayName' }],
+                    kqlTemplate: 'let BRUTEFORCE_THRESHOLD = 10;\nSecurityEvent\n| where Computer has \'[[HostName]]\'\n| where AccountType == \'User\'\n| extend Fails = (EventID == 4625), Success = (EventID == 4624)\n| extend Account = tolower(Account)\n| summarize SuccessPerMin=countif(Success), FailPerMin=countif(Fails) by Account, bin(TimeGenerated, 1m)\n| where FailPerMin > BRUTEFORCE_THRESHOLD and SuccessPerMin > 0\n| project TimeGenerated, Account, FailPerMin, SuccessPerMin\n| sort by FailPerMin desc\n| take 10',
+                },
+                {
+                    id: 'builtin-host-services', entityType: 'virtual-machine',
+                    label: 'Services created on host',
+                    description: 'New Windows services installed on this host (Event ID 7045)',
+                    table: 'Event', category: 'Activity', builtIn: true,
+                    parameters: [{ name: 'HostName', source: 'Name', fallback: 'DisplayName' }],
+                    kqlTemplate: 'Event\n| where EventID == 7045\n| where Computer =~ \'[[HostName]]\'\n| extend EventDataParse = parse_xml(EventData)\n| extend ServiceName = tostring(EventDataParse.DataItem.EventData.Data[0][\'#text\']),\n    ImagePath = tostring(EventDataParse.DataItem.EventData.Data[1][\'#text\'])\n| project TimeGenerated, Computer, ServiceName, ImagePath\n| sort by TimeGenerated desc\n| take 10',
+                },
+                // ═══ PROCESS ═══
+                {
+                    id: 'builtin-process-related-alerts', entityType: 'process',
+                    label: 'Related security alerts',
+                    description: 'Security alerts referencing this process ID',
+                    table: 'SecurityAlert', category: 'Alerts', builtIn: true,
+                    parameters: [{ name: 'ProcessId', source: 'ProcessId', fallback: '' }],
+                    kqlTemplate: 'SecurityAlert\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| extend entities = todynamic(Entities)\n| mv-expand entities\n| where entities[\'Type\'] == \'process\' and entities[\'ProcessId\'] =~ \'[[ProcessId]]\'\n| project TimeGenerated, AlertName, AlertSeverity, Description, Status, ProviderName\n| sort by TimeGenerated desc\n| take 20',
+                },
+                {
+                    id: 'builtin-process-windows-hosts', entityType: 'process',
+                    label: 'Windows hosts with process',
+                    description: 'Windows hosts where this process was observed',
+                    table: 'SecurityEvent', category: 'Activity', builtIn: true,
+                    parameters: [{ name: 'ProcessName', source: 'ImageFile', fallback: 'Name' }],
+                    kqlTemplate: 'SecurityEvent\n| where EventID == 4688\n| where NewProcessName has \'[[ProcessName]]\'\n| summarize FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated), Accounts=make_set(Account, 5) by Computer\n| top 10 by FirstSeen asc',
+                },
+                // ═══ FILE ═══
+                {
+                    id: 'builtin-file-related-alerts', entityType: 'file',
+                    label: 'Related security alerts',
+                    description: 'Security alerts referencing this file',
+                    table: 'SecurityAlert', category: 'Alerts', builtIn: true,
+                    parameters: [{ name: 'FileName', source: 'Name', fallback: '' }],
+                    kqlTemplate: 'SecurityAlert\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| extend entities = todynamic(Entities)\n| mv-expand entities\n| where entities[\'Type\'] == \'file\' and entities[\'Name\'] =~ \'[[FileName]]\'\n| project TimeGenerated, AlertName, AlertSeverity, Description, Status, ProviderName\n| sort by TimeGenerated desc\n| take 20',
+                },
+                {
+                    id: 'builtin-file-hosts-mentioned', entityType: 'file',
+                    label: 'Hosts where file was mentioned',
+                    description: 'Hosts where this file appeared in security events',
+                    table: 'SecurityEvent', category: 'Activity', builtIn: true,
+                    parameters: [{ name: 'FileName', source: 'Name', fallback: '' }],
+                    kqlTemplate: 'SecurityEvent\n| where CommandLine contains \'[[FileName]]\' or ServiceFileName contains \'[[FileName]]\'\n| summarize FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated) by Computer\n| sort by FirstSeen desc\n| take 10',
+                },
+                // ═══ AZURE RESOURCE ═══
+                {
+                    id: 'builtin-azresource-related-alerts', entityType: 'azure-resource',
+                    label: 'Related security alerts',
+                    description: 'Security alerts referencing this Azure resource',
+                    table: 'SecurityAlert', category: 'Alerts', builtIn: true,
+                    parameters: [{ name: 'ResourceId', source: 'Id', fallback: 'ResourceId' }],
+                    kqlTemplate: 'SecurityAlert\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| extend entities = todynamic(Entities)\n| mv-expand entities\n| where entities[\'Type\'] == \'azure-resource\' and entities[\'ResourceId\'] =~ \'[[ResourceId]]\'\n| project TimeGenerated, AlertName, AlertSeverity, Description, Status, ProviderName\n| sort by TimeGenerated desc\n| take 20',
+                },
+                // ═══ SERVICE ACCOUNT ═══
+                {
+                    id: 'builtin-sp-signin-activity', entityType: 'service-account',
+                    label: 'Service principal sign-ins',
+                    description: 'Recent sign-in activity for this service principal',
+                    table: 'AADServicePrincipalSignInLogs', category: 'Authentication', builtIn: true,
+                    parameters: [{ name: 'SP_Name', source: 'DisplayName', fallback: 'AppDisplayName' }],
+                    kqlTemplate: 'AADServicePrincipalSignInLogs\n| where ServicePrincipalName =~ \'[[SP_Name]]\'\n| summarize SignIns=count(), Failures=countif(ResultType != "0"), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated), IPs=make_set(IPAddress, 5) by ResourceDisplayName, ResultType\n| sort by SignIns desc\n| take 20',
+                },
+                {
+                    id: 'builtin-sp-related-alerts', entityType: 'service-account',
+                    label: 'Related security alerts',
+                    description: 'Security alerts referencing this service principal',
+                    table: 'SecurityAlert', category: 'Alerts', builtIn: true,
+                    parameters: [{ name: 'SP_Name', source: 'DisplayName', fallback: '' }],
+                    kqlTemplate: 'SecurityAlert\n| summarize arg_max(TimeGenerated, *) by SystemAlertId\n| where Entities has \'[[SP_Name]]\'\n| project TimeGenerated, AlertName, AlertSeverity, Description, Status, ProviderName\n| sort by TimeGenerated desc\n| take 20',
+                },
+            ];
+        },
+    };
+}
+</script>

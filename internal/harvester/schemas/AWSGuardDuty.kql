@@ -1,0 +1,60 @@
+
+.create-merge table AWSGuardDutyRaw (records:dynamic)
+
+.create-or-alter table AWSGuardDutyRaw ingestion json mapping 'AWSGuardDutyRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table AWSGuardDuty(
+TenantId:string,
+TimeGenerated:datetime,
+SchemaVersion:string,
+AccountId:string,
+Region:string,
+Partition:string,
+Id:string,
+Arn:string,
+ActivityType:string,
+ResourceDetails:dynamic,
+ServiceDetails:dynamic,
+Severity:int,
+TimeCreated:datetime,
+Title:string,
+Description:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function AWSGuardDutyExpand {
+AWSGuardDutyRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+SchemaVersion=tostring(events.SchemaVersion),
+AccountId=tostring(events.AccountId),
+Region=tostring(events.Region),
+Partition=tostring(events.Partition),
+Id=tostring(events.Id),
+Arn=tostring(events.Arn),
+ActivityType=tostring(events.ActivityType),
+ResourceDetails=todynamic(events.ResourceDetails),
+ServiceDetails=todynamic(events.ServiceDetails),
+Severity=toint(events.Severity),
+TimeCreated=todatetime(events.TimeCreated),
+Title=tostring(events.Title),
+Description=tostring(events.Description),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table AWSGuardDuty policy update @'[{"Source": "AWSGuardDutyRaw", "Query": "AWSGuardDutyExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table AWSGuardDuty policy update @'[{"Source": "AWSGuardDutyRaw", "Query": "AWSGuardDutyExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

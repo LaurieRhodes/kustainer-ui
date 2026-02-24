@@ -1,0 +1,106 @@
+
+.create-merge table AlertEvidenceRaw (records:dynamic)
+
+.create-or-alter table AlertEvidenceRaw ingestion json mapping 'AlertEvidenceRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table AlertEvidence(
+TenantId:string,
+TimeGenerated:datetime,
+Timestamp:datetime,
+AlertId:string,
+Title:string,
+Categories:string,
+AttackTechniques:string,
+ServiceSource:string,
+DetectionSource:string,
+EntityType:string,
+EvidenceRole:string,
+EvidenceDirection:string,
+FileName:string,
+FolderPath:string,
+SHA1:string,
+SHA256:string,
+FileSize:long,
+ThreatFamily:string,
+RemoteIP:string,
+RemoteUrl:string,
+AccountName:string,
+AccountDomain:string,
+AccountSid:string,
+AccountObjectId:string,
+AccountUpn:string,
+DeviceId:string,
+DeviceName:string,
+LocalIP:string,
+NetworkMessageId:string,
+EmailSubject:string,
+ApplicationId:int,
+Application:string,
+OAuthApplicationId:string,
+ProcessCommandLine:string,
+AdditionalFields:dynamic,
+RegistryKey:string,
+RegistryValueName:string,
+RegistryValueData:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function AlertEvidenceExpand {
+AlertEvidenceRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.tenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+Timestamp=todatetime(events.['time']),
+AlertId=tostring(events.properties.AlertId),
+Title=tostring(events.properties.Title),
+Categories=tostring(events.properties.Categories),
+AttackTechniques=tostring(events.properties.AttackTechniques),
+ServiceSource=tostring(events.properties.ServiceSource),
+DetectionSource=tostring(events.properties.DetectionSource),
+EntityType=tostring(events.properties.EntityType),
+EvidenceRole=tostring(events.properties.EvidenceRole),
+EvidenceDirection=tostring(events.properties.EvidenceDirection),
+FileName=tostring(events.properties.FileName),
+FolderPath=tostring(events.properties.FolderPath),
+SHA1=tostring(events.properties.SHA1),
+SHA256=tostring(events.properties.SHA256),
+FileSize=tolong(events.properties.FileSize),
+ThreatFamily=tostring(events.properties.ThreatFamily),
+RemoteIP=tostring(events.properties.RemoteIP),
+RemoteUrl=tostring(events.properties.RemoteUrl),
+AccountName=tostring(events.properties.AccountName),
+AccountDomain=tostring(events.properties.AccountDomain),
+AccountSid=tostring(events.properties.AccountSid),
+AccountObjectId=tostring(events.properties.AccountObjectId),
+AccountUpn=tostring(events.properties.AccountUpn),
+DeviceId=tostring(events.properties.DeviceId),
+DeviceName=tostring(events.properties.DeviceName),
+LocalIP=tostring(events.properties.LocalIP),
+NetworkMessageId=tostring(events.properties.NetworkMessageId),
+EmailSubject=tostring(events.properties.EmailSubject),
+ApplicationId=toint(events.properties.ApplicationId),
+Application=tostring(events.properties.Application),
+OAuthApplicationId=tostring(events.properties.OAuthApplicationId),
+ProcessCommandLine=tostring(events.properties.ProcessCommandLine),
+AdditionalFields=todynamic(events.properties.AdditionalFields),
+RegistryKey=tostring(events.properties.RegistryKey),
+RegistryValueName=tostring(events.properties.RegistryValueName),
+RegistryValueData=tostring(events.properties.RegistryValueData),
+SourceSystem=tostring(events.properties.SourceSystem),
+Type=tostring(events.properties.Type),
+_ItemId=tostring(''),
+_ResourceId=tostring(''),
+_SubscriptionId=tostring(''),
+_TimeReceived=todatetime(now())}
+
+.alter table AlertEvidence policy update @'[{"Source": "AlertEvidenceRaw", "Query": "AlertEvidenceExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table AlertEvidence policy update @'[{"Source": "AlertEvidenceRaw", "Query": "AlertEvidenceExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

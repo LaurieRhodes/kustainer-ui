@@ -1,0 +1,50 @@
+
+.create-merge table UserPeerAnalyticsRaw (records:dynamic)
+
+.create-or-alter table UserPeerAnalyticsRaw ingestion json mapping 'UserPeerAnalyticsRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table UserPeerAnalytics(
+TenantId:string,
+TimeGenerated:datetime,
+AADTenantId:string,
+UserId:string,
+UserPrincipalName:string,
+UserName:string,
+PeerUserId:string,
+PeerUserPrincipalName:string,
+PeerUserName:string,
+Rank:int,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function UserPeerAnalyticsExpand {
+UserPeerAnalyticsRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+AADTenantId=tostring(events.AADTenantId),
+UserId=tostring(events.UserId),
+UserPrincipalName=tostring(events.UserPrincipalName),
+UserName=tostring(events.UserName),
+PeerUserId=tostring(events.PeerUserId),
+PeerUserPrincipalName=tostring(events.PeerUserPrincipalName),
+PeerUserName=tostring(events.PeerUserName),
+Rank=toint(events.Rank),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table UserPeerAnalytics policy update @'[{"Source": "UserPeerAnalyticsRaw", "Query": "UserPeerAnalyticsExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table UserPeerAnalytics policy update @'[{"Source": "UserPeerAnalyticsRaw", "Query": "UserPeerAnalyticsExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

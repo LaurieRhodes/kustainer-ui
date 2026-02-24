@@ -1,0 +1,40 @@
+{
+  "env": {
+    "browser": true,
+    "es2020": true
+  },
+  "parserOptions": {
+    "ecmaVersion": 2020,
+    "sourceType": "module"
+  },
+  "globals": {
+    "htmx": "readonly",
+    "Alpine": "readonly",
+    "monaco": "readonly",
+    "require": "readonly",
+    "Chart": "readonly",
+    "d3": "readonly"
+  },
+  "rules": {
+    "no-unused-vars": ["warn", { "varsIgnorePattern": "^_", "argsIgnorePattern": "^_" }],
+    "no-redeclare": "warn",
+    "eqeqeq": "warn",
+    "no-var": "warn",
+    "no-constant-condition": "warn",
+    "no-debugger": "error",
+    "no-dupe-keys": "error",
+    "no-empty": "warn"
+  },
+  "overrides": [
+    {
+      "files": [
+        "web/static/js/security-graph/*.js",
+        "web/static/js/query/QueryParams.js",
+        "web/static/js/utils/debug.js"
+      ],
+      "parserOptions": {
+        "sourceType": "script"
+      }
+    }
+  ]
+}

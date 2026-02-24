@@ -1,0 +1,1763 @@
+<!-- Main Content -->
+<div class="flex-1 flex flex-col bg-white overflow-hidden">
+    <!-- Page Header -->
+    <div class="h-12 border-b border-gray-300 flex items-center justify-between px-6">
+        <h1 class="text-xl font-semibold text-gray-900">Data Sources</h1>
+    </div>
+
+    <!-- Content Area with Sidebar -->
+    <div class="flex-1 flex overflow-hidden" x-data="{ activeTab: (window.location.hash.substring(1) || 'import') }">
+        <!-- Left Sidebar Navigation -->
+        <div class="w-56 bg-gray-50 border-r border-gray-300 overflow-y-auto">
+            <div class="p-4">
+                <nav class="space-y-1">
+                    <button @click="activeTab = 'import'; window.location.hash = 'import'" 
+                            :class="activeTab === 'import' ? 'bg-blue-100 text-blue-700' : 'text-gray-700 hover:bg-gray-100'"
+                            class="w-full text-left px-3 py-2 rounded text-sm font-medium flex items-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                        Import Data
+                    </button>
+                    
+                    <button @click="activeTab = 'connections'; window.location.hash = 'connections'" 
+                            :class="activeTab === 'connections' ? 'bg-blue-100 text-blue-700' : 'text-gray-700 hover:bg-gray-100'"
+                            class="w-full text-left px-3 py-2 rounded text-sm font-medium flex items-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>
+                        </svg>
+                        Connections
+                    </button>
+                    
+                    <button @click="activeTab = 'external'; window.location.hash = 'external'" 
+                            :class="activeTab === 'external' ? 'bg-blue-100 text-blue-700' : 'text-gray-700 hover:bg-gray-100'"
+                            class="w-full text-left px-3 py-2 rounded text-sm font-medium flex items-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>
+                        </svg>
+                        External Tables
+                    </button>
+                    
+                    <button @click="activeTab = 'history'; window.location.hash = 'history'" 
+                            :class="activeTab === 'history' ? 'bg-blue-100 text-blue-700' : 'text-gray-700 hover:bg-gray-100'"
+                            class="w-full text-left px-3 py-2 rounded text-sm font-medium flex items-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        History
+                    </button>
+                    
+                    <div class="border-t border-gray-200 mt-3 pt-3">
+                        <p class="px-3 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">Extensions</p>
+                    </div>
+                    
+                    <button @click="activeTab = 'plugins'; window.location.hash = 'plugins'" 
+                            :class="activeTab === 'plugins' ? 'bg-blue-100 text-blue-700' : 'text-gray-700 hover:bg-gray-100'"
+                            class="w-full text-left px-3 py-2 rounded text-sm font-medium flex items-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                        </svg>
+                        Plugins
+                    </button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 overflow-y-auto">
+            <div class="p-6">
+                <!-- Import Data Tab -->
+                <div x-show="activeTab === 'import'" x-cloak>
+                    <div class="max-w-4xl">
+                        <h2 class="text-lg font-semibold text-gray-900 mb-4">Import Data from File</h2>
+                        <p class="text-sm text-gray-600 mb-6">
+                            Upload local files to ingest data into your Kustainer databases. Supported formats: CSV, JSON, Parquet, TSV.
+                        </p>
+
+                        <!-- Quick Actions Cards -->
+                        <div class="grid grid-cols-1 gap-4 mb-8">
+                            <!-- Upload File Card -->
+                            <div class="border border-gray-300 rounded-lg p-6 hover:shadow-md transition-shadow cursor-pointer"
+                                 @click="fetch('/api/data-sources/import-form')
+                                    .then(r => r.text())
+                                    .then(html => {
+                                        document.getElementById('import-modal-content').innerHTML = html;
+                                        setTimeout(() => Alpine.initTree(document.getElementById('import-modal-content')), 50);
+                                        window.kustainerImportModal.showModal();
+                                    })">
+                                <div class="flex items-start">
+                                    <div class="flex-shrink-0">
+                                        <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                            <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                                            </svg>
+                                        </div>
+                                    </div>
+                                    <div class="ml-4 flex-1">
+                                        <h3 class="text-base font-medium text-gray-900">Upload File</h3>
+                                        <p class="mt-1 text-sm text-gray-600">
+                                            Import data from CSV, JSON, Parquet, or TSV files on your computer
+                                        </p>
+                                        <div class="mt-3">
+                                            <button class="inline-flex items-center px-3 py-1.5 border border-transparent text-sm font-medium rounded text-blue-700 bg-blue-100 hover:bg-blue-200">
+                                                Select Files
+                                                <svg class="ml-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recent Imports -->
+                        <div class="mt-8">
+                            <h3 class="text-base font-semibold text-gray-900 mb-4">Recent Imports</h3>
+                            <div id="recent-imports" 
+                                 hx-get="/api/data-sources/imports/recent" 
+                                 hx-trigger="load"
+                                 hx-swap="innerHTML">
+                                <div class="flex items-center justify-center py-12 text-gray-500">
+                                    <svg class="animate-spin h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    Loading recent imports...
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Connections Tab -->
+                <div x-show="activeTab === 'connections'" x-cloak>
+                    <div class="max-w-4xl" x-data="connectionsManager()">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h2 class="text-lg font-semibold text-gray-900">Kusto Connections</h2>
+                                <p class="text-sm text-gray-600 mt-1">
+                                    Connect to Azure Data Explorer, Sentinel, Fabric EventHouse, and Security Data Lake to query and develop against live data.
+                                </p>
+                            </div>
+                            <button @click="showCreate = true"
+                                    class="inline-flex items-center px-3 py-1.5 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-700">
+                                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                </svg>
+                                Add Connection
+                            </button>
+                        </div>
+
+                        <!-- Create Connection Form (inline) -->
+                        <div x-show="showCreate" x-cloak class="bg-gray-50 border border-gray-300 rounded-lg p-5 mb-6">
+                            <h3 class="text-sm font-semibold text-gray-900 mb-4">New Connection</h3>
+
+                            <!-- Connection Type Cards -->
+                            <div class="mb-4">
+                                <label class="block text-xs font-medium text-gray-700 mb-2">Connection Type</label>
+                                <div class="grid grid-cols-3 gap-3">
+                                    <button @click="newConn.type = 'adx'" type="button"
+                                            :class="newConn.type === 'adx' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-gray-200 bg-white hover:border-gray-300'"
+                                            class="flex flex-col items-center p-3 rounded-lg border-2 transition-all cursor-pointer">
+                                        <svg class="w-6 h-6 mb-1.5" :class="newConn.type === 'adx' ? 'text-blue-600' : 'text-gray-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"></path>
+                                        </svg>
+                                        <span class="text-xs font-medium" :class="newConn.type === 'adx' ? 'text-blue-700' : 'text-gray-600'">ADX Cluster</span>
+                                    </button>
+                                    <button @click="newConn.type = 'sentinel'" type="button"
+                                            :class="newConn.type === 'sentinel' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-gray-200 bg-white hover:border-gray-300'"
+                                            class="flex flex-col items-center p-3 rounded-lg border-2 transition-all cursor-pointer">
+                                        <svg class="w-6 h-6 mb-1.5" :class="newConn.type === 'sentinel' ? 'text-blue-600' : 'text-gray-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                                        </svg>
+                                        <span class="text-xs font-medium" :class="newConn.type === 'sentinel' ? 'text-blue-700' : 'text-gray-600'">Sentinel</span>
+                                    </button>
+                                    <button @click="newConn.type = 'datalake'" type="button"
+                                            :class="newConn.type === 'datalake' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-gray-200 bg-white hover:border-gray-300'"
+                                            class="flex flex-col items-center p-3 rounded-lg border-2 transition-all cursor-pointer">
+                                        <svg class="w-6 h-6 mb-1.5" :class="newConn.type === 'datalake' ? 'text-blue-600' : 'text-gray-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+                                        </svg>
+                                        <span class="text-xs font-medium" :class="newConn.type === 'datalake' ? 'text-blue-700' : 'text-gray-600'">Data Lake</span>
+                                    </button>
+                                    <button @click="newConn.type = 'eventhouse'" type="button"
+                                            :class="newConn.type === 'eventhouse' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-gray-200 bg-white hover:border-gray-300'"
+                                            class="flex flex-col items-center p-3 rounded-lg border-2 transition-all cursor-pointer">
+                                        <svg class="w-6 h-6 mb-1.5" :class="newConn.type === 'eventhouse' ? 'text-blue-600' : 'text-gray-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                                        </svg>
+                                        <span class="text-xs font-medium" :class="newConn.type === 'eventhouse' ? 'text-blue-700' : 'text-gray-600'">EventHouse</span>
+                                    </button>
+                                    <button @click="newConn.type = 'resource-graph'" type="button"
+                                            :class="newConn.type === 'resource-graph' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-gray-200 bg-white hover:border-gray-300'"
+                                            class="flex flex-col items-center p-3 rounded-lg border-2 transition-all cursor-pointer">
+                                        <svg class="w-6 h-6 mb-1.5" :class="newConn.type === 'resource-graph' ? 'text-blue-600' : 'text-gray-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                        </svg>
+                                        <span class="text-xs font-medium" :class="newConn.type === 'resource-graph' ? 'text-blue-700' : 'text-gray-600'">Resource Graph</span>
+                                    </button>
+                                    <button @click="newConn.type = 'defender'" type="button"
+                                            :class="newConn.type === 'defender' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-gray-200 bg-white hover:border-gray-300'"
+                                            class="flex flex-col items-center p-3 rounded-lg border-2 transition-all cursor-pointer">
+                                        <svg class="w-6 h-6 mb-1.5" :class="newConn.type === 'defender' ? 'text-blue-600' : 'text-gray-400'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path>
+                                        </svg>
+                                        <span class="text-xs font-medium" :class="newConn.type === 'defender' ? 'text-blue-700' : 'text-gray-600'">Defender XDR</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Type description -->
+                            <div class="mb-4 text-xs text-gray-500 bg-white border border-gray-200 rounded px-3 py-2">
+                                <template x-if="newConn.type === 'adx'">
+                                    <span>Connect to an Azure Data Explorer cluster. Full KQL support including management commands and ingestion.</span>
+                                </template>
+                                <template x-if="newConn.type === 'sentinel'">
+                                    <span>Connect to a Microsoft Sentinel / Log Analytics workspace. KQL queries against security log tables (read-only).</span>
+                                </template>
+                                <template x-if="newConn.type === 'datalake'">
+                                    <span>Connect to the Microsoft Sentinel Security Data Lake. KQL queries against long-term historical security data with up to 12 years retention. Requires Data Lake onboarding via the Defender portal.</span>
+                                </template>
+                                <template x-if="newConn.type === 'eventhouse'">
+                                    <span>Connect to a Microsoft Fabric EventHouse. KQL queries against real-time streaming and analytics data. Requires a Fabric workspace with an EventHouse provisioned.</span>
+                                </template>
+                                <template x-if="newConn.type === 'resource-graph'">
+                                    <span>Query your entire Azure estate with KQL via Azure Resource Graph. Explore resources, configurations, and compliance across subscriptions (read-only).</span>
+                                </template>
+                                <template x-if="newConn.type === 'defender'">
+                                    <span>Query Microsoft Defender XDR via Advanced Hunting. Access live 30-day device, email, identity, and cloud app events (read-only). Requires Microsoft Threat Protection API permission.</span>
+                                </template>
+                            </div>
+
+                            <!-- Dynamic fields -->
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Display Name</label>
+                                    <input x-model="newConn.name" type="text"
+                                           :placeholder="{'adx':'e.g. Production Cluster','sentinel':'e.g. SOC Workspace','eventhouse':'e.g. Real-Time Analytics','datalake':'e.g. Security Data Lake'}[newConn.type] || 'Connection Name'"
+                                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <!-- ADX: Cluster URI -->
+                                <div x-show="newConn.type === 'adx'">
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Cluster URI</label>
+                                    <input x-model="newConn.cluster_uri" type="text" placeholder="https://mycluster.australiaeast.kusto.windows.net"
+                                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <!-- Sentinel: Workspace ID -->
+                                <div x-show="newConn.type === 'sentinel'">
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Workspace ID</label>
+                                    <input x-model="newConn.workspace_id" type="text" placeholder="d03e10fc-d2a5-4c43-b128-a067e..."
+                                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <!-- Sentinel: ARM resource fields (for analytics rule import) -->
+                                <div x-show="newConn.type === 'sentinel'" class="mt-2 border-t border-gray-100 pt-2">
+                                    <p class="text-xs text-gray-500 mb-2">Optional - required for importing Sentinel analytics rules</p>
+                                    <div class="grid grid-cols-3 gap-2">
+                                        <div>
+                                            <label class="block text-xs font-medium text-gray-700 mb-1">Subscription ID</label>
+                                            <input x-model="newConn.subscription_id" type="text" placeholder="xxxxxxxx-xxxx-..."
+                                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium text-gray-700 mb-1">Resource Group</label>
+                                            <input x-model="newConn.resource_group" type="text" placeholder="rg-sentinel-prod"
+                                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium text-gray-700 mb-1">Workspace Name</label>
+                                            <input x-model="newConn.workspace_name" type="text" placeholder="law-sentinel-prod"
+                                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- Data Lake: Region -->
+                                <div x-show="newConn.type === 'datalake'">
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Region</label>
+                                    <select x-model="newConn.datalake_region"
+                                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                                        <option value="PROD">Global (default)</option>
+                                        <option value="PROD_AE">Australia East</option>
+                                        <option value="PROD_CC">Canada Central</option>
+                                        <option value="PROD_CUS">Central US</option>
+                                        <option value="PROD_EUS">East US</option>
+                                        <option value="PROD_EUS2">East US 2</option>
+                                        <option value="PROD_FC">France Central</option>
+                                        <option value="PROD_JPE">Japan East</option>
+                                        <option value="PROD_NEU">North Europe</option>
+                                        <option value="NOE">Norway East</option>
+                                        <option value="PROD_SCUS">South Central US</option>
+                                        <option value="PROD_UKS">UK South</option>
+                                        <option value="PROD_WEU">West Europe</option>
+                                        <option value="PROD_WUS2">West US 2</option>
+                                    </select>
+                                </div>
+                                <!-- EventHouse: Query URI -->
+                                <div x-show="newConn.type === 'eventhouse'">
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">EventHouse Query URI</label>
+                                    <input x-model="newConn.cluster_uri" type="text" placeholder="https://guid.z6.kusto.fabric.microsoft.com"
+                                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                    <p class="text-xs text-gray-400 mt-1">Not the browser URL. Find via: EventHouse → Settings → Query URI, or run KQL: <code>print current_cluster_endpoint()</code></p>
+                                </div>
+                                <!-- Resource Graph: Subscription ID -->
+                                <div x-show="newConn.type === 'resource-graph'">
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Subscription ID</label>
+                                    <input x-model="newConn.subscription_id" type="text" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                    <p class="text-xs text-gray-400 mt-1">Queries are scoped to this subscription. Find in Azure Portal → Subscriptions.</p>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Tenant ID <span class="text-gray-400 font-normal" x-show="newConn.type === 'eventhouse'">(required - auto-detected)</span><span class="text-gray-400 font-normal" x-show="newConn.type === 'resource-graph' || newConn.type === 'defender'">(required)</span><span class="text-gray-400 font-normal" x-show="newConn.type !== 'eventhouse' && newConn.type !== 'resource-graph' && newConn.type !== 'defender'">(optional)</span></label>
+                                    <input x-model="newConn.tenant_id" type="text" placeholder="organizations"
+                                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Client ID <span class="text-gray-400 font-normal" x-show="newConn.type === 'defender'">(required - your app registration)</span><span class="text-gray-400 font-normal" x-show="newConn.type === 'datalake'">(optional - defaults to Sentinel extension client)</span><span class="text-gray-400 font-normal" x-show="newConn.type !== 'datalake' && newConn.type !== 'defender'">(optional - defaults to Azure CLI)</span></label>
+                                    <input x-model="newConn.client_id" type="text"
+                                           :placeholder="newConn.type === 'datalake' ? '4d6257d2-8e40-4f75-8da7-9cc73eab0764' : '04b07795-a710-4532-b849-546ec1464985'"
+                                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                            </div>
+                            <div x-show="createError" class="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded text-sm mt-3" x-text="createError"></div>
+                            <div class="flex justify-end space-x-3 mt-4">
+                                <button @click="showCreate = false; createError = ''" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded hover:bg-gray-200">Cancel</button>
+                                <button @click="addConnection()"
+                                        :disabled="!newConn.name || (['adx','eventhouse'].includes(newConn.type) && !newConn.cluster_uri) || (newConn.type === 'sentinel' && !newConn.workspace_id) || (newConn.type === 'resource-graph' && !newConn.subscription_id)"
+                                        :class="(!newConn.name || (['adx','eventhouse'].includes(newConn.type) && !newConn.cluster_uri) || (newConn.type === 'sentinel' && !newConn.workspace_id) || (newConn.type === 'resource-graph' && !newConn.subscription_id)) ? 'opacity-50 cursor-not-allowed' : ''"
+                                        class="px-4 py-2 text-sm text-white bg-blue-600 rounded hover:bg-blue-700">
+                                    Save Connection
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Connections List -->
+                        <div class="space-y-3">
+                            <template x-if="loading">
+                                <div class="flex items-center justify-center py-12 text-gray-500">
+                                    <svg class="animate-spin h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    Loading connections...
+                                </div>
+                            </template>
+
+                            <template x-if="!loading && connections.length === 0">
+                                <div class="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+                                    <svg class="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>
+                                    </svg>
+                                    <p class="text-sm text-gray-600">No connections configured.</p>
+                                    <p class="text-xs text-gray-400 mt-1">Add a connection to query Azure Data Explorer, Sentinel, or Security Data Lake.</p>
+                                </div>
+                            </template>
+
+                            <template x-for="conn in connections" :key="conn.id">
+                                <div class="border border-gray-300 rounded-lg p-4 hover:shadow-sm transition-shadow">
+                                    <div class="flex items-start justify-between">
+                                        <div class="flex items-start space-x-3">
+                                            <!-- Type icon + status indicator -->
+                                            <div class="mt-0.5 flex items-center space-x-1.5">
+                                                <!-- Type icon -->
+                                                <template x-if="!conn.type || conn.type === 'adx'">
+                                                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="ADX Cluster">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"></path>
+                                                    </svg>
+                                                </template>
+                                                <template x-if="conn.type === 'sentinel'">
+                                                    <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Sentinel">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                                                    </svg>
+                                                </template>
+                                                <template x-if="conn.type === 'datalake'">
+                                                    <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Data Lake">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+                                                    </svg>
+                                                </template>
+                                                <template x-if="conn.type === 'eventhouse'">
+                                                    <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="EventHouse">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                                                    </svg>
+                                                </template>
+                                                <template x-if="conn.type === 'resource-graph'">
+                                                    <svg class="w-4 h-4 text-cyan-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Resource Graph">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                                    </svg>
+                                                </template>
+                                                <template x-if="conn.type === 'defender'">
+                                                    <svg class="w-4 h-4 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Defender XDR">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path>
+                                                    </svg>
+                                                </template>
+                                                <template x-if="conn.type === 'graph'">
+                                                    <svg class="w-4 h-4 text-violet-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Microsoft Graph">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                                                    </svg>
+                                                </template>
+                                                <!-- Status dot -->
+                                                <template x-if="conn.status === 'connected'">
+                                                    <div class="w-2.5 h-2.5 rounded-full bg-green-500" title="Connected"></div>
+                                                </template>
+                                                <template x-if="conn.status === 'expired'">
+                                                    <div class="w-2.5 h-2.5 rounded-full bg-yellow-500" title="Token expired"></div>
+                                                </template>
+                                                <template x-if="conn.status === 'unreachable'">
+                                                    <div class="w-2.5 h-2.5 rounded-full bg-amber-500" title="Cluster unreachable"></div>
+                                                </template>
+                                                <template x-if="conn.status === 'auth_pending'">
+                                                    <div class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" title="Authenticating..."></div>
+                                                </template>
+                                                <template x-if="conn.status === 'error'">
+                                                    <div class="w-2.5 h-2.5 rounded-full bg-red-500" title="Error"></div>
+                                                </template>
+                                                <template x-if="conn.status === 'disconnected'">
+                                                    <div class="w-2.5 h-2.5 rounded-full bg-gray-300" title="Not connected"></div>
+                                                </template>
+                                            </div>
+                                            <div>
+                                                <div class="flex items-center space-x-2">
+                                                    <h4 class="text-sm font-medium text-gray-900" x-text="conn.name"></h4>
+                                                    <span x-show="conn.type === 'adx'" class="text-[10px] px-1.5 py-0.5 bg-emerald-100 text-emerald-700 rounded font-medium">ADX</span>
+                                                    <span x-show="conn.type === 'sentinel'" class="text-[10px] px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded font-medium">Sentinel</span>
+                                                    <span x-show="conn.type === 'datalake'" class="text-[10px] px-1.5 py-0.5 bg-indigo-100 text-indigo-700 rounded font-medium">Data Lake</span>
+                                                    <span x-show="conn.type === 'eventhouse'" class="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded font-medium">EventHouse</span>
+                                                    <span x-show="conn.type === 'resource-graph'" class="text-[10px] px-1.5 py-0.5 bg-cyan-100 text-cyan-700 rounded font-medium">ARG</span>
+                                                    <span x-show="conn.type === 'defender'" class="text-[10px] px-1.5 py-0.5 bg-rose-100 text-rose-700 rounded font-medium">XDR</span>
+                                                    <span x-show="conn.type === 'graph'" class="text-[10px] px-1.5 py-0.5 bg-violet-100 text-violet-700 rounded font-medium">Graph</span>
+                                                </div>
+                                                <p class="text-xs text-gray-500 mt-0.5">
+                                                    <span x-show="conn.cluster_uri" x-text="conn.cluster_uri"></span>
+                                                    <span x-show="!conn.cluster_uri && conn.workspace_id" x-text="conn.workspace_id"></span>
+                                                    <span x-show="conn.type === 'datalake' && !conn.cluster_uri && !conn.workspace_id" x-text="(conn.datalake_region || 'Global') + ' Security Data Lake'"></span>
+                                                    <span x-show="conn.type === 'eventhouse' && !conn.cluster_uri" x-text="conn.eventhouse_name || 'Fabric EventHouse'"></span>
+                                                    <span x-show="conn.type === 'resource-graph'" x-text="'Subscription: ' + (conn.subscription_id || 'n/a')"></span>
+                                                    <span x-show="conn.type === 'defender'">Defender XDR Advanced Hunting</span>
+                                                    <span x-show="conn.type === 'graph'">Microsoft Graph (Entra ID)</span>
+                                                </p>
+                                                <template x-if="conn.last_error">
+                                                    <p class="text-xs text-red-600 mt-1" x-text="conn.last_error"></p>
+                                                </template>
+                                                <!-- Sentinel ARM fields (for rule import) -->
+                                                <template x-if="conn.type === 'sentinel'">
+                                                    <div class="mt-2" x-data="{ editingArm: false, arm: { subscription_id: conn.subscription_id || '', resource_group: conn.resource_group || '', workspace_name: conn.workspace_name || '' } }">
+                                                        <template x-if="!conn.subscription_id && !editingArm">
+                                                            <button @click="editingArm = true" class="text-xs text-blue-600 hover:underline">+ Add ARM details for rule import</button>
+                                                        </template>
+                                                        <template x-if="conn.subscription_id && !editingArm">
+                                                            <div class="flex items-center space-x-3 text-xs text-gray-500">
+                                                                <span x-text="conn.resource_group + ' / ' + conn.workspace_name"></span>
+                                                                <button @click="editingArm = true; arm = { subscription_id: conn.subscription_id, resource_group: conn.resource_group, workspace_name: conn.workspace_name }" class="text-blue-600 hover:underline">edit</button>
+                                                            </div>
+                                                        </template>
+                                                        <template x-if="editingArm">
+                                                            <div class="mt-1 space-y-1.5">
+                                                                <div class="grid grid-cols-3 gap-1.5">
+                                                                    <input x-model="arm.subscription_id" type="text" placeholder="Subscription ID"
+                                                                           class="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-blue-500">
+                                                                    <input x-model="arm.resource_group" type="text" placeholder="Resource Group"
+                                                                           class="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-blue-500">
+                                                                    <input x-model="arm.workspace_name" type="text" placeholder="Workspace Name"
+                                                                           class="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-1 focus:ring-blue-500">
+                                                                </div>
+                                                                <div class="flex space-x-2">
+                                                                    <button @click="
+                                                                        fetch('/api/connections/' + conn.id + '/update', {
+                                                                            method: 'POST',
+                                                                            headers: {'Content-Type': 'application/json'},
+                                                                            body: JSON.stringify(arm)
+                                                                        }).then(r => r.json()).then(updated => {
+                                                                            conn.subscription_id = updated.subscription_id;
+                                                                            conn.resource_group = updated.resource_group;
+                                                                            conn.workspace_name = updated.workspace_name;
+                                                                            editingArm = false;
+                                                                        })
+                                                                    " class="text-xs px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700">Save</button>
+                                                                    <button @click="editingArm = false" class="text-xs px-2 py-1 border border-gray-300 rounded hover:bg-gray-50">Cancel</button>
+                                                                </div>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                                <template x-if="conn.databases && conn.databases.length > 0">
+                                                    <div class="flex flex-wrap gap-1 mt-2">
+                                                        <template x-for="db in conn.databases" :key="db">
+                                                            <span class="text-xs px-2 py-0.5 bg-blue-50 text-blue-700 rounded" x-text="db"></span>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center space-x-2">
+                                            <template x-if="conn.status === 'disconnected' || conn.status === 'expired' || conn.status === 'error'">
+                                                <button @click="authenticate(conn.id)"
+                                                        class="inline-flex items-center px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 rounded hover:bg-blue-100">
+                                                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+                                                    </svg>
+                                                    Authenticate
+                                                </button>
+                                            </template>
+                                            <template x-if="conn.status === 'connected'">
+                                                <button @click="disconnect(conn.id)"
+                                                        class="inline-flex items-center px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-100 rounded hover:bg-gray-200">
+                                                    Disconnect
+                                                </button>
+                                            </template>
+                                            <!-- Sentinel: Management auth for rule import -->
+                                            <template x-if="conn.type === 'sentinel' && conn.status === 'connected' && conn.subscription_id && !conn.has_mgmt_token">
+                                                <button @click="mgmtAuthenticate(conn.id)"
+                                                        class="inline-flex items-center px-3 py-1.5 text-xs font-medium text-purple-700 bg-purple-50 rounded hover:bg-purple-100">
+                                                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                                                    </svg>
+                                                    Authorize Rule Import
+                                                </button>
+                                            </template>
+                                            <template x-if="conn.type === 'sentinel' && conn.subscription_id && conn.has_mgmt_token">
+                                                <span class="inline-flex items-center px-2 py-1 text-xs text-green-700 bg-green-50 rounded">
+                                                    <span class="w-1.5 h-1.5 bg-green-500 rounded-full mr-1.5"></span>
+                                                    Rule Import Ready
+                                                </span>
+                                            </template>
+                                            <button @click="deleteConnection(conn.id, conn.name)"
+                                                    class="inline-flex items-center px-2 py-1.5 text-xs text-gray-400 hover:text-red-600">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Device Code Auth Dialog -->
+                        <dialog x-ref="authDialog" class="rounded-lg shadow-xl backdrop:bg-black backdrop:bg-opacity-50 p-0 max-w-md">
+                            <div class="p-6">
+                                <div class="flex items-center mb-4">
+                                    <div class="w-10 h-10 rounded-full flex items-center justify-center mr-3"
+                                         :class="mgmtAuthMode ? 'bg-purple-100' : 'bg-blue-100'">
+                                        <svg class="w-5 h-5" :class="mgmtAuthMode ? 'text-purple-600' : 'text-blue-600'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+                                        </svg>
+                                    </div>
+                                    <h3 class="text-lg font-semibold text-gray-900" x-text="mgmtAuthMode ? 'Authorize Rule Import' : 'Sign in to Azure'"></h3>
+                                </div>
+                                <template x-if="authInfo">
+                                    <div>
+                                        <p x-show="mgmtAuthMode" class="text-xs text-purple-600 mb-2">This grants read access to Sentinel analytics rules for importing into your local detection library.</p>
+                                        <p class="text-sm text-gray-600 mb-4">
+                                            Open <a :href="authInfo.verification_uri" target="_blank" class="text-blue-600 hover:underline font-medium" x-text="authInfo.verification_uri"></a> and enter the code:
+                                        </p>
+                                        <div class="flex items-center justify-center bg-gray-50 border border-gray-300 rounded-lg p-4 mb-4">
+                                            <code class="text-2xl font-mono font-bold text-gray-900 tracking-wider select-all" x-text="authInfo.user_code"></code>
+                                            <button @click="navigator.clipboard.writeText(authInfo.user_code)" class="ml-3 text-gray-400 hover:text-gray-600" title="Copy code">
+                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                        <div class="flex items-center text-xs text-gray-500">
+                                            <svg class="animate-spin h-3.5 w-3.5 mr-2" fill="none" viewBox="0 0 24 24">
+                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                            </svg>
+                                            Waiting for authentication... this dialog will close automatically.
+                                        </div>
+                                    </div>
+                                </template>
+                                <div class="flex justify-end mt-4">
+                                    <button @click="$refs.authDialog.close(); stopPolling()"
+                                            class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded hover:bg-gray-200">Cancel</button>
+                                </div>
+                            </div>
+                        </dialog>
+                    </div>
+                </div>
+
+                <!-- External Tables Tab -->
+                <div x-show="activeTab === 'external'" x-cloak>
+                    <div class="max-w-4xl">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h2 class="text-lg font-semibold text-gray-900">External Tables</h2>
+                                <p class="text-sm text-gray-600 mt-1">
+                                    Query data files directly without importing them into Kustainer.
+                                </p>
+                            </div>
+                            <button onclick="document.getElementById('create-external-modal').showModal()"
+                                    class="inline-flex items-center px-3 py-1.5 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-700">
+                                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                </svg>
+                                Create External Table
+                            </button>
+                        </div>
+                        
+                        <div id="external-tables-list" 
+                             hx-get="/api/data-sources/external-tables" 
+                             hx-trigger="load"
+                             hx-swap="innerHTML">
+                            <div class="flex items-center justify-center py-12 text-gray-500">
+                                <svg class="animate-spin h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Loading external tables...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- History Tab -->
+                <div x-show="activeTab === 'history'" x-cloak>
+                    <div class="max-w-4xl">
+                        <h2 class="text-lg font-semibold text-gray-900 mb-4">Import History</h2>
+                        <p class="text-sm text-gray-600 mb-6">
+                            View the history of all data imports and their status.
+                        </p>
+                        
+                        <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                            <p class="text-sm text-gray-600">
+                                No import history available yet. Import data to see your history here.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Plugins Tab -->
+                <div x-show="activeTab === 'plugins'" x-cloak x-data="pluginsApp()" x-init="loadPlugins()">
+                    <div class="max-w-4xl">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h2 class="text-lg font-semibold text-gray-900">Platform Plugins</h2>
+                                <p class="text-sm text-gray-500 mt-0.5">Extend the security graph with additional cloud platforms and data sources</p>
+                            </div>
+                            <label class="px-3 py-1.5 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 cursor-pointer transition-colors flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                </svg>
+                                Install Plugin
+                                <input type="file" accept=".zip" class="hidden" @change="installPlugin($event)">
+                            </label>
+                        </div>
+
+                        <!-- Status banner -->
+                        <template x-if="statusMsg">
+                            <div class="mb-4 px-4 py-2.5 rounded text-sm flex items-center justify-between"
+                                 :class="statusType === 'error' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'">
+                                <span x-text="statusMsg"></span>
+                                <button @click="statusMsg = ''" class="text-xs opacity-60 hover:opacity-100">✕</button>
+                            </div>
+                        </template>
+
+                        <!-- Loading state -->
+                        <template x-if="loading">
+                            <div class="text-center py-12">
+                                <div class="inline-block animate-spin rounded-full h-6 w-6 border-2 border-gray-300 border-t-blue-600"></div>
+                                <p class="text-sm text-gray-500 mt-2">Loading plugins...</p>
+                            </div>
+                        </template>
+
+                        <!-- Empty state -->
+                        <template x-if="!loading && plugins.length === 0">
+                            <div class="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+                                <div class="text-4xl mb-3">🧩</div>
+                                <p class="text-sm font-medium text-gray-700">No plugins installed</p>
+                                <p class="text-xs text-gray-500 mt-1 max-w-md mx-auto">
+                                    Plugins add support for additional cloud platforms like AWS, GCP, and other systems.
+                                    Each plugin contributes table schemas, graph nodes, and edges to the security graph.
+                                </p>
+                                <p class="text-xs text-gray-400 mt-3">
+                                    Upload a <code class="bg-gray-100 px-1 py-0.5 rounded">.zip</code> plugin file to get started.
+                                </p>
+                            </div>
+                        </template>
+
+                        <!-- Plugin list -->
+                        <template x-if="!loading && plugins.length > 0">
+                            <div class="space-y-3">
+                                <template x-for="p in plugins" :key="p.id">
+                                    <div class="border border-gray-200 rounded-lg p-4 hover:border-gray-300 transition-colors">
+                                        <div class="flex items-start justify-between">
+                                            <div class="flex-1">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="text-sm font-semibold text-gray-900" x-text="p.name"></span>
+                                                    <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium" x-text="'v' + p.version"></span>
+                                                    <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600" x-text="p.platform"></span>
+                                                </div>
+                                                <p class="text-xs text-gray-500 mt-0.5" x-text="p.description"></p>
+                                            </div>
+                                            <button @click="uninstallPlugin(p.id, p.name)"
+                                                    class="text-xs text-red-600 hover:text-red-700 hover:bg-red-50 px-2 py-1 rounded transition-colors">
+                                                Uninstall
+                                            </button>
+                                        </div>
+
+                                        <!-- Stats row -->
+                                        <div class="flex items-center gap-4 mt-3 pt-3 border-t border-gray-100">
+                                            <div class="flex items-center gap-1">
+                                                <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2 3.6 4 8 4s8-2 8-4V7M4 7c0 2 3.6 4 8 4s8-2 8-4M4 7c0-2 3.6-4 8-4s8 2 8 4"></path>
+                                                </svg>
+                                                <span class="text-[11px] text-gray-500"><span x-text="p.schema_count" class="font-medium text-gray-700"></span> schemas</span>
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                                </svg>
+                                                <span class="text-[11px] text-gray-500"><span x-text="p.node_fragment_count" class="font-medium text-gray-700"></span> node types</span>
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>
+                                                </svg>
+                                                <span class="text-[11px] text-gray-500"><span x-text="p.edge_fragment_count" class="font-medium text-gray-700"></span> edge types</span>
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
+                                                </svg>
+                                                <span class="text-[11px] text-gray-500"><span x-text="p.function_count" class="font-medium text-gray-700"></span> functions</span>
+                                            </div>
+                                            <div class="flex-1"></div>
+                                            <span class="text-[10px] text-gray-400" x-text="'Installed ' + new Date(p.installed_at).toLocaleDateString()"></span>
+                                        </div>
+
+                                        <!-- Category info -->
+                                        <template x-if="p.schema_category && p.schema_category.id">
+                                            <div class="mt-2 text-[11px] text-gray-500">
+                                                Schema category: <span class="font-medium text-gray-600" x-text="p.schema_category?.label || p.schema_category?.id"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+
+                        <!-- Help section -->
+                        <div class="mt-8 bg-gray-50 border border-gray-200 rounded-lg p-4">
+                            <h3 class="text-xs font-semibold text-gray-700 mb-2">About Plugins</h3>
+                            <div class="text-xs text-gray-500 space-y-1.5">
+                                <p>Plugins extend the security graph with additional platforms. Each plugin zip contains:</p>
+                                <ul class="list-disc list-inside space-y-0.5 ml-2">
+                                    <li><span class="text-gray-600 font-medium">Schemas</span> — KQL table definitions for the platform's data</li>
+                                    <li><span class="text-gray-600 font-medium">Node fragments</span> — How entities appear in UnifiedNodes()</li>
+                                    <li><span class="text-gray-600 font-medium">Edge fragments</span> — How relationships appear in UnifiedEdges()</li>
+                                    <li><span class="text-gray-600 font-medium">UI metadata</span> — Entity labels, icons, and graph categories</li>
+                                </ul>
+                                <p class="mt-2">After installing a plugin, run a harvest or import data into the plugin's tables to populate the graph.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Import Modal - must be outside but referenced -->
+<div x-data="{ importModal: null }" x-init="importModal = $refs.importModal; window.kustainerImportModal = importModal;">
+    <dialog x-ref="importModal" class="rounded-lg shadow-xl backdrop:bg-black backdrop:bg-opacity-50 w-full max-w-4xl p-0">
+        <div id="import-modal-content">
+            <!-- Modal will be loaded via fetch -->
+        </div>
+    </dialog>
+</div>
+
+<!-- Delete External Table Confirmation -->
+<dialog id="confirm-drop-dialog" class="rounded-lg shadow-xl backdrop:bg-black backdrop:bg-opacity-50 p-0 max-w-sm">
+    <div class="p-6">
+        <div class="flex items-center mb-4">
+            <div class="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center mr-3">
+                <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
+                </svg>
+            </div>
+            <h3 class="text-lg font-semibold text-gray-900">Delete External Table</h3>
+        </div>
+        <p class="text-sm text-gray-600 mb-1">Are you sure you want to delete <strong id="drop-table-name"></strong>?</p>
+        <p class="text-xs text-gray-500 mb-6">This removes the table definition only. The source data file is not affected.</p>
+        <div class="flex justify-end space-x-3">
+            <button onclick="document.getElementById('confirm-drop-dialog').close()"
+                    class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded hover:bg-gray-200">Cancel</button>
+            <button id="confirm-drop-btn"
+                    class="px-4 py-2 text-sm text-white bg-red-600 rounded hover:bg-red-700">Delete</button>
+        </div>
+    </div>
+</dialog>
+
+<!-- Create External Table Dialog -->
+<dialog id="create-external-modal" class="rounded-lg shadow-xl backdrop:bg-black backdrop:bg-opacity-50 w-full max-w-2xl p-0">
+    <div x-data="createExternalTable()" class="p-6">
+        <div class="flex items-center justify-between mb-6">
+            <h3 class="text-lg font-semibold text-gray-900">Create External Table</h3>
+            <button @click="document.getElementById('create-external-modal').close()"
+                    class="text-gray-400 hover:text-gray-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Step indicator -->
+        <div class="flex items-center mb-6 text-sm">
+            <div :class="step >= 1 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'" class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium">1</div>
+            <span class="ml-2 mr-4" :class="step >= 1 ? 'text-gray-900 font-medium' : 'text-gray-500'">Source</span>
+            <div class="flex-1 h-px bg-gray-300"></div>
+            <div :class="step >= 2 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'" class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium ml-4">2</div>
+            <span class="ml-2" :class="step >= 2 ? 'text-gray-900 font-medium' : 'text-gray-500'">Schema</span>
+        </div>
+
+        <!-- Step 1: Source -->
+        <div x-show="step === 1">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Table Name</label>
+                    <input x-model="tableName" type="text" placeholder="e.g. SecurityEvents"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    <p class="mt-1 text-xs text-gray-500">Letters, numbers, and underscores only. Must not match an existing table name.</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Database</label>
+                    <select x-model="database" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">Select database...</option>
+                        {{range .Databases}}
+                        <option value="{{.Name}}">{{.Name}}</option>
+                        {{end}}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Data File</label>
+                    <p class="text-xs text-gray-500 mb-2">Select from files in the shared external directory, or upload a new file.</p>
+                    <div class="border border-gray-300 rounded overflow-hidden">
+                        <!-- Existing files -->
+                        <template x-if="externalFiles.length > 0">
+                            <div class="max-h-40 overflow-y-auto">
+                                <template x-for="file in externalFiles" :key="file.name">
+                                    <label class="flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-0">
+                                        <input type="radio" :value="file.name" x-model="selectedFile" name="extfile"
+                                               @change="format = file.format.toLowerCase(); uploadedFile = null" class="mr-3">
+                                        <svg class="w-4 h-4 text-gray-400 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                        </svg>
+                                        <span class="text-sm text-gray-900 flex-1 truncate" x-text="file.name"></span>
+                                        <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 ml-2 flex-shrink-0" x-text="file.format"></span>
+                                        <span class="text-xs text-gray-400 ml-2 flex-shrink-0" x-text="formatSize(file.size)"></span>
+                                    </label>
+                                </template>
+                            </div>
+                        </template>
+                        <!-- Upload area -->
+                        <div class="px-3 py-3 bg-gray-50 border-t border-gray-200">
+                            <label class="flex items-center cursor-pointer text-sm text-blue-600 hover:text-blue-800">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                                </svg>
+                                <span x-text="uploadedFile ? ('Uploaded: ' + uploadedFile.name) : 'Upload a new file...'"></span>
+                                <input type="file" accept=".csv,.tsv,.json,.parquet,.avro,.orc" class="hidden" @change="handleFileUpload($event)">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Format</label>
+                    <select x-model="format" class="w-full border border-gray-300 rounded px-3 py-2 text-sm">
+                        <option value="csv">CSV</option>
+                        <option value="tsv">TSV</option>
+                        <option value="json">JSON</option>
+                        <option value="parquet">Parquet</option>
+                        <option value="avro">Avro</option>
+                        <option value="orc">ORC</option>
+                    </select>
+                </div>
+            </div>
+
+            <div x-show="error" class="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded text-sm mt-4" x-text="error"></div>
+
+            <div class="flex justify-end mt-6 space-x-3">
+                <button @click="document.getElementById('create-external-modal').close()"
+                        class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded hover:bg-gray-200">Cancel</button>
+                <button @click="goToSchema()" :disabled="!canProceed"
+                        :class="!canProceed ? 'opacity-50 cursor-not-allowed' : ''"
+                        class="px-4 py-2 text-sm text-white bg-blue-600 rounded hover:bg-blue-700">
+                    <span x-show="!detecting">Next: Schema</span>
+                    <span x-show="detecting" class="flex items-center">
+                        <svg class="animate-spin h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                        Detecting schema...
+                    </span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Step 2: Schema -->
+        <div x-show="step === 2">
+            <p class="text-sm text-gray-600 mb-4">Define columns for <strong x-text="tableName"></strong> from <span class="text-gray-500" x-text="activeFile"></span>.</p>
+
+            <div class="border border-gray-200 rounded-lg overflow-hidden mb-4">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500">Column Name</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 w-40">Type</th>
+                            <th class="px-3 py-2 w-10"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="(col, idx) in columns" :key="idx">
+                            <tr class="border-t border-gray-100">
+                                <td class="px-3 py-1.5">
+                                    <input x-model="col.name" type="text" class="w-full border border-gray-300 rounded px-2 py-1 text-sm">
+                                </td>
+                                <td class="px-3 py-1.5">
+                                    <select x-model="col.type" class="w-full border border-gray-300 rounded px-2 py-1 text-sm">
+                                        <option value="string">string</option>
+                                        <option value="long">long</option>
+                                        <option value="int">int</option>
+                                        <option value="real">real</option>
+                                        <option value="datetime">datetime</option>
+                                        <option value="bool">bool</option>
+                                        <option value="guid">guid</option>
+                                        <option value="dynamic">dynamic</option>
+                                        <option value="decimal">decimal</option>
+                                        <option value="timespan">timespan</option>
+                                    </select>
+                                </td>
+                                <td class="px-3 py-1.5 text-center">
+                                    <button @click="columns.splice(idx, 1)" class="text-gray-400 hover:text-red-500">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                        </svg>
+                                    </button>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <button @click="columns.push({name: '', type: 'string'})" class="text-sm text-blue-600 hover:text-blue-800 mb-4">
+                + Add Column
+            </button>
+
+            <div x-show="error" class="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded text-sm mb-4" x-text="error"></div>
+            <div x-show="success" class="bg-green-50 border border-green-200 text-green-700 px-4 py-2 rounded text-sm mb-4">
+                External table created successfully!
+            </div>
+
+            <div class="flex justify-between mt-6">
+                <button @click="step = 1; error = ''" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded hover:bg-gray-200">Back</button>
+                <div class="space-x-3">
+                    <button @click="document.getElementById('create-external-modal').close()"
+                            class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded hover:bg-gray-200">Cancel</button>
+                    <button @click="createTable()" :disabled="creating || columns.length === 0"
+                            :class="(creating || columns.length === 0) ? 'opacity-50 cursor-not-allowed' : ''"
+                            class="px-4 py-2 text-sm text-white bg-blue-600 rounded hover:bg-blue-700">
+                        <span x-show="!creating">Create Table</span>
+                        <span x-show="creating" class="flex items-center">
+                            <svg class="animate-spin h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                            Creating...
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</dialog>
+
+<!-- Alpine.js initialization for tab handling -->
+<script>
+    // Global import form function for Alpine.js
+    window.importForm = function() {
+        return {
+            step: 1,
+            database: '',
+            tableOption: 'new',
+            tableName: '',
+            tables: [],
+            file: null,
+            dragOver: false,
+            uploading: false,
+            importing: false,
+            success: false,
+            error: false,
+            successMessage: '',
+            errorMessage: '',
+            previewColumns: [],
+            previewData: [],
+            previewRows: 0,
+            columnTypes: [],
+            firstRowHeader: true,
+            ignoreErrors: false,
+
+            kustoTypes: [
+                { value: 'string', label: 'string' },
+                { value: 'long', label: 'long (integer)' },
+                { value: 'real', label: 'real (decimal)' },
+                { value: 'datetime', label: 'datetime' },
+                { value: 'timespan', label: 'timespan' },
+                { value: 'bool', label: 'bool' },
+                { value: 'dynamic', label: 'dynamic (JSON)' },
+                { value: 'guid', label: 'guid' },
+                { value: 'decimal', label: 'decimal' }
+            ],
+
+            nextStep() {
+                if (this.step < 3) {
+                    this.step++;
+                    if (this.step === 2 && this.database) {
+                        // Load tables asynchronously, but don't block step transition
+                        this.loadTables().catch(err => {
+                            console.error('Error loading tables:', err);
+                            // Don't show error to user, just log it
+                        });
+                    }
+                }
+            },
+
+            prevStep() {
+                if (this.step > 1) {
+                    this.step--;
+                }
+            },
+
+            async loadTables() {
+                if (!this.database) return;
+                try {
+                    const response = await fetch(`/api/databases/${this.database}/tables`);
+                    const data = await response.json();
+                    this.tables = data.map(t => t.Name);
+                } catch (err) {
+                    console.error('Failed to load tables:', err);
+                }
+            },
+
+            handleFileSelect(event) {
+                this.file = event.target.files[0];
+            },
+
+            handleDrop(event) {
+                this.dragOver = false;
+                const files = event.dataTransfer.files;
+                if (files.length > 0) {
+                    this.file = files[0];
+                }
+            },
+
+            formatFileSize(bytes) {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+                return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+            },
+
+            async previewFile() {
+                this.uploading = true;
+                this.error = false;
+                
+                try {
+                    const name = this.file.name.toLowerCase();
+
+                    if (name.endsWith('.parquet')) {
+                        // Parquet is binary — must use server-side preview
+                        await this.previewServerSide();
+                    } else if (name.endsWith('.json') || name.endsWith('.jsonl')) {
+                        await this.previewJSON();
+                    } else {
+                        // CSV / TSV — client-side preview
+                        await this.previewCSV();
+                    }
+                    
+                    this.step = 3;
+                } catch (err) {
+                    this.error = true;
+                    this.errorMessage = 'Failed to preview file: ' + err.message;
+                } finally {
+                    this.uploading = false;
+                }
+            },
+
+            async previewCSV() {
+                const text = await this.file.text();
+                const delimiter = this.file.name.toLowerCase().endsWith('.tsv') ? '\t' : ',';
+                const lines = this.parseCSV(text, delimiter);
+                
+                if (lines.length > 0) {
+                    const firstRow = lines[0];
+                    
+                    if (this.firstRowHeader) {
+                        this.previewColumns = firstRow.map(col => col.replace(/^"|"$/g, ''));
+                        this.previewData = lines.slice(1, 6);
+                        this.previewRows = lines.length - 1;
+                    } else {
+                        this.previewColumns = firstRow.map((_, i) => `Column${i + 1}`);
+                        this.previewData = lines.slice(0, 5);
+                        this.previewRows = lines.length;
+                    }
+                    
+                    this.detectColumnTypes();
+                }
+            },
+
+            async previewJSON() {
+                const text = await this.file.text();
+                let objects = [];
+
+                // Try JSON array first, then JSON Lines
+                const trimmed = text.trim();
+                if (trimmed.startsWith('[')) {
+                    const parsed = JSON.parse(trimmed);
+                    if (Array.isArray(parsed)) objects = parsed;
+                } else {
+                    // JSON Lines — one object per line
+                    const lines = trimmed.split('\n').filter(l => l.trim());
+                    for (const line of lines) {
+                        try { objects.push(JSON.parse(line)); } catch(e) { /* skip malformed lines */ }
+                    }
+                }
+
+                if (objects.length > 0 && typeof objects[0] === 'object') {
+                    // Collect all keys across all objects (handles inconsistent schemas)
+                    const keySet = new Set();
+                    objects.forEach(obj => Object.keys(obj).forEach(k => keySet.add(k)));
+                    this.previewColumns = Array.from(keySet);
+
+                    // Convert values to display strings (stringify nested objects/arrays)
+                    this.previewData = objects.slice(0, 5).map(obj => 
+                        this.previewColumns.map(col => {
+                            const val = obj[col];
+                            if (val === null || val === undefined) return '';
+                            if (typeof val === 'object') return JSON.stringify(val);
+                            return String(val);
+                        })
+                    );
+                    this.previewRows = objects.length;
+                    this.firstRowHeader = false; // JSON has no header row concept
+                    this.detectColumnTypes();
+                }
+            },
+
+            async previewServerSide() {
+                const formData = new FormData();
+                formData.append('file', this.file);
+
+                const response = await fetch('/api/data-sources/preview', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Preview failed');
+
+                this.previewColumns = result.columns.map(c => c.Name || c.name);
+                this.previewData = result.rows || [];
+                this.previewRows = result.totalRows || result.rows?.length || 0;
+                this.firstRowHeader = false;
+
+                // Set column types from server-detected schema
+                this.columnTypes = result.columns.map(c => c.Type || c.type || 'string');
+            },
+
+            parseCSV(text, delimiter) {
+                const lines = [];
+                const rows = text.split('\n').filter(line => line.trim());
+                
+                for (const row of rows) {
+                    const fields = [];
+                    let currentField = '';
+                    let inQuotes = false;
+                    
+                    for (let i = 0; i < row.length; i++) {
+                        const char = row[i];
+                        const nextChar = row[i + 1];
+                        
+                        if (char === '"') {
+                            if (inQuotes && nextChar === '"') {
+                                currentField += '"';
+                                i++;
+                            } else {
+                                inQuotes = !inQuotes;
+                            }
+                        } else if (char === delimiter && !inQuotes) {
+                            fields.push(currentField);
+                            currentField = '';
+                        } else {
+                            currentField += char;
+                        }
+                    }
+                    
+                    fields.push(currentField);
+                    lines.push(fields);
+                }
+                
+                return lines;
+            },
+
+            detectColumnTypes() {
+                this.columnTypes = this.previewColumns.map((col, idx) => {
+                    const samples = this.previewData.slice(0, 5).map(row => row[idx]).filter(v => v !== undefined && v !== null && v !== '');
+                    
+                    if (samples.length === 0) return 'string';
+
+                    const strs = samples.map(v => String(v));
+                    
+                    // Check if JSON object/array → dynamic
+                    const allJSON = strs.every(v => (v.startsWith('{') && v.endsWith('}')) || (v.startsWith('[') && v.endsWith(']')));
+                    if (allJSON) return 'dynamic';
+
+                    // Check if GUID/UUID
+                    const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+                    if (strs.every(v => guidPattern.test(v))) return 'guid';
+                    
+                    // Check if boolean
+                    const boolPattern = /^(true|false)$/i;
+                    if (strs.every(v => boolPattern.test(v))) return 'bool';
+
+                    // Check if number
+                    const allNumbers = strs.every(v => !isNaN(parseFloat(v)) && isFinite(v));
+                    if (allNumbers) {
+                        const hasDecimals = strs.some(v => v.includes('.'));
+                        return hasDecimals ? 'real' : 'long';
+                    }
+                    
+                    // Check if ISO datetime (2024-01-15T10:30:00Z)
+                    const isoPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+                    if (strs.every(v => isoPattern.test(v))) return 'datetime';
+
+                    // Check if US date format (1/15/2024, 01/15/2024)
+                    const usDatePattern = /^\d{1,2}\/\d{1,2}\/\d{4}/;
+                    if (strs.every(v => usDatePattern.test(v))) return 'datetime';
+                    
+                    return 'string';
+                });
+            },
+
+            async updatePreview() {
+                if (this.file) {
+                    await this.previewFile();
+                }
+            },
+
+            async importData() {
+                this.importing = true;
+                this.error = false;
+                
+                try {
+                    const formData = new FormData();
+                    formData.append('file', this.file);
+                    formData.append('database', this.database);
+                    formData.append('table', this.tableName);
+                    formData.append('firstRowHeader', this.firstRowHeader);
+                    formData.append('ignoreErrors', this.ignoreErrors);
+                    
+                    const schema = this.previewColumns.map((name, idx) => ({
+                        name: name,
+                        type: this.columnTypes[idx]
+                    }));
+                    formData.append('schema', JSON.stringify(schema));
+                    
+                    const response = await fetch('/api/data-sources/import', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (response.ok) {
+                        this.success = true;
+                        this.successMessage = `Imported ${this.previewRows} rows into ${this.tableName}`;
+                    } else {
+                        throw new Error(result.error || 'Import failed');
+                    }
+                } catch (err) {
+                    this.error = true;
+                    this.errorMessage = err.message;
+                } finally {
+                    this.importing = false;
+                }
+            }
+        };
+    };
+
+    // Handle hash-based navigation
+    window.addEventListener('DOMContentLoaded', () => {
+        const hash = window.location.hash.substring(1);
+        if (hash) {
+            // Trigger click on the appropriate tab
+            const event = new CustomEvent('alpine:init', { detail: { tab: hash } });
+            window.dispatchEvent(event);
+        }
+    });
+    
+    // Open modal function for HTMX
+    window.openImportModal = function() {
+        const modal = document.querySelector('dialog');
+        if (modal) {
+            modal.showModal();
+        }
+    };
+    
+    // ── External Tables ──────────────────────────────────────────────
+
+    window.confirmDropExternalTable = function(database, tableName) {
+        document.getElementById('drop-table-name').textContent = tableName;
+        const dialog = document.getElementById('confirm-drop-dialog');
+        const btn = document.getElementById('confirm-drop-btn');
+
+        const newBtn = btn.cloneNode(true);
+        btn.parentNode.replaceChild(newBtn, btn);
+
+        newBtn.addEventListener('click', async () => {
+            newBtn.disabled = true;
+            newBtn.textContent = 'Deleting...';
+            try {
+                const resp = await fetch(`/api/data-sources/external-tables/${database}/${tableName}`, { method: 'DELETE' });
+                if (resp.ok) {
+                    dialog.close();
+                    htmx.ajax('GET', '/api/data-sources/external-tables', '#external-tables-list');
+                } else {
+                    const data = await resp.json();
+                    alert(data.error || 'Failed to delete table');
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
+            } finally {
+                newBtn.disabled = false;
+                newBtn.textContent = 'Delete';
+            }
+        });
+
+        dialog.showModal();
+    };
+
+    window.createExternalTable = function() {
+        return {
+            step: 1,
+            tableName: '',
+            database: '',
+            selectedFile: '',
+            uploadedFile: null,
+            format: 'csv',
+            columns: [],
+            externalFiles: [],
+            detecting: false,
+            creating: false,
+            error: '',
+            success: false,
+
+            get activeFile() {
+                return this.uploadedFile ? this.uploadedFile.name : this.selectedFile;
+            },
+
+            get canProceed() {
+                return this.tableName && this.database && (this.selectedFile || this.uploadedFile) && !this.detecting;
+            },
+
+            init() {
+                fetch('/api/data-sources/external-files')
+                    .then(r => r.json())
+                    .then(files => { this.externalFiles = files || []; })
+                    .catch(() => { this.externalFiles = []; });
+            },
+
+            formatSize(bytes) {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+            },
+
+            async handleFileUpload(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                this.error = '';
+
+                // Upload to external directory
+                const formData = new FormData();
+                formData.append('file', file);
+
+                try {
+                    const resp = await fetch('/api/data-sources/external-files/upload', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const data = await resp.json();
+                    if (!resp.ok) throw new Error(data.error || 'Upload failed');
+
+                    this.uploadedFile = { name: data.filename, size: data.size };
+                    this.selectedFile = data.filename;
+
+                    // Auto-detect format from extension
+                    const ext = data.filename.split('.').pop().toLowerCase();
+                    const fmtMap = { csv: 'csv', tsv: 'tsv', json: 'json', parquet: 'parquet', avro: 'avro', orc: 'orc' };
+                    if (fmtMap[ext]) this.format = fmtMap[ext];
+
+                    // Refresh file list
+                    const filesResp = await fetch('/api/data-sources/external-files');
+                    this.externalFiles = await filesResp.json() || [];
+                } catch (e) {
+                    this.error = 'Upload failed: ' + e.message;
+                }
+            },
+
+            async goToSchema() {
+                this.detecting = true;
+                this.error = '';
+
+                try {
+                    const fmt = this.format.toLowerCase();
+                    if (fmt === 'csv' || fmt === 'tsv') {
+                        const probeQuery = `externaldata(probe:string) [@"file:///data/external/${this.selectedFile}"] with (format="txt") | take 1`;
+
+                        const resp = await fetch('/api/query', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ database: this.database, query: probeQuery })
+                        });
+
+                        if (resp.ok) {
+                            const data = await resp.json();
+                            if (data.Tables && data.Tables[0] && data.Tables[0].Rows && data.Tables[0].Rows.length > 0) {
+                                const headerLine = data.Tables[0].Rows[0][0];
+                                const sep = fmt === 'tsv' ? '\t' : ',';
+                                const headers = headerLine.split(sep).map(h => h.replace(/^"|"$/g, '').trim());
+                                this.columns = headers.filter(h => h).map(h => ({ name: h, type: 'string' }));
+                            }
+                        }
+                    } else if (fmt === 'json') {
+                        const probeQuery = `externaldata(probe:string) [@"file:///data/external/${this.selectedFile}"] with (format="txt") | take 5`;
+
+                        const resp = await fetch('/api/query', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ database: this.database, query: probeQuery })
+                        });
+
+                        if (resp.ok) {
+                            const data = await resp.json();
+                            if (data.Tables && data.Tables[0] && data.Tables[0].Rows) {
+                                // Try to parse combined lines as JSON
+                                const lines = data.Tables[0].Rows.map(r => r[0]).join('');
+                                try {
+                                    let obj = JSON.parse(lines);
+                                    if (Array.isArray(obj)) obj = obj[0];
+                                    if (obj && typeof obj === 'object') {
+                                        this.columns = Object.keys(obj).map(k => ({ name: k, type: 'string' }));
+                                    }
+                                } catch(e) {}
+                            }
+                        }
+                    }
+
+                    // Fallback: one default column
+                    if (this.columns.length === 0) {
+                        this.columns = [{ name: 'Column1', type: 'string' }];
+                    }
+
+                    this.step = 2;
+                } catch (e) {
+                    this.columns = [{ name: 'Column1', type: 'string' }];
+                    this.step = 2;
+                } finally {
+                    this.detecting = false;
+                }
+            },
+
+            async createTable() {
+                this.creating = true;
+                this.error = '';
+                this.success = false;
+
+                try {
+                    const resp = await fetch('/api/data-sources/external-tables', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            database: this.database,
+                            name: this.tableName,
+                            format: this.format,
+                            filePath: this.selectedFile,
+                            columns: this.columns
+                        })
+                    });
+
+                    const data = await resp.json();
+                    if (!resp.ok) throw new Error(data.error || 'Failed to create table');
+
+                    this.success = true;
+
+                    setTimeout(() => {
+                        document.getElementById('create-external-modal').close();
+                        htmx.ajax('GET', '/api/data-sources/external-tables', '#external-tables-list');
+                        // Reset for next use
+                        this.step = 1;
+                        this.tableName = '';
+                        this.selectedFile = '';
+                        this.uploadedFile = null;
+                        this.columns = [];
+                        this.success = false;
+                        this.error = '';
+                    }, 1000);
+
+                } catch (e) {
+                    this.error = e.message;
+                } finally {
+                    this.creating = false;
+                }
+            }
+        };
+    };
+
+    // ── Kusto Connections ─────────────────────────────────────────────
+
+    window.connectionsManager = function() {
+        return {
+            connections: [],
+            loading: true,
+            showCreate: false,
+            createError: '',
+            newConn: { type: 'adx', name: '', cluster_uri: '', workspace_id: '', datalake_region: 'PROD', tenant_id: '', client_id: '', subscription_id: '', resource_group: '', workspace_name: '' },
+            authInfo: null,
+            authConnId: null,
+            mgmtAuthMode: false,
+            pollTimer: null,
+
+            init() {
+                this.loadConnections();
+            },
+
+            async loadConnections() {
+                this.loading = true;
+                try {
+                    const resp = await fetch('/api/connections/');
+                    this.connections = await resp.json();
+                } catch (e) {
+                    console.error('Failed to load connections:', e);
+                    this.connections = [];
+                } finally {
+                    this.loading = false;
+                }
+            },
+
+            async addConnection() {
+                this.createError = '';
+                try {
+                    const resp = await fetch('/api/connections/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(this.newConn)
+                    });
+                    const data = await resp.json();
+                    if (!resp.ok) throw new Error(data.error || 'Failed to create connection');
+                    this.showCreate = false;
+                    this.newConn = { type: 'adx', name: '', cluster_uri: '', workspace_id: '', datalake_region: 'PROD', tenant_id: '', client_id: '', subscription_id: '', resource_group: '', workspace_name: '' };
+                    await this.loadConnections();
+                } catch (e) {
+                    this.createError = e.message;
+                }
+            },
+
+            async authenticate(connId) {
+                try {
+                    this.mgmtAuthMode = false;
+                    const resp = await fetch(`/api/connections/${connId}/authenticate`, { method: 'POST' });
+                    const data = await resp.json();
+                    if (!resp.ok) throw new Error(data.error || 'Failed to start authentication');
+                    
+                    this.authInfo = data;
+                    this.authConnId = connId;
+                    this.$refs.authDialog.showModal();
+
+                    // Poll for completion
+                    this.startPolling(connId);
+                } catch (e) {
+                    alert('Authentication error: ' + e.message);
+                }
+            },
+
+            async mgmtAuthenticate(connId) {
+                try {
+                    this.mgmtAuthMode = true;
+                    const resp = await fetch(`/api/connections/${connId}/mgmt-auth`, { method: 'POST' });
+                    const data = await resp.json();
+                    if (!resp.ok) throw new Error(data.error || 'Failed to start management authentication');
+                    
+                    this.authInfo = data;
+                    this.authConnId = connId;
+                    this.$refs.authDialog.showModal();
+
+                    // Poll for completion
+                    this.startPolling(connId);
+                } catch (e) {
+                    alert('Management auth error: ' + e.message);
+                }
+            },
+
+            startPolling(connId) {
+                this.stopPolling();
+                const statusUrl = this.mgmtAuthMode
+                    ? `/api/connections/${connId}/mgmt-auth-status`
+                    : `/api/connections/${connId}/status`;
+                const doneStatus = this.mgmtAuthMode ? 'ready' : 'connected';
+
+                this.pollTimer = setInterval(async () => {
+                    try {
+                        const resp = await fetch(statusUrl);
+                        const data = await resp.json();
+                        if (data.status === doneStatus) {
+                            this.stopPolling();
+                            this.$refs.authDialog.close();
+                            this.authInfo = null;
+                            await this.loadConnections();
+                            if (!this.mgmtAuthMode) {
+                                // Refresh the status to get databases
+                                const statusResp = await fetch(`/api/connections/${connId}/status`);
+                                const statusData = await statusResp.json();
+                                const idx = this.connections.findIndex(c => c.id === connId);
+                                if (idx >= 0) this.connections[idx] = statusData;
+                            }
+                        } else if (data.status === 'error') {
+                            this.stopPolling();
+                            this.$refs.authDialog.close();
+                            this.authInfo = null;
+                            await this.loadConnections();
+                        }
+                    } catch (e) {
+                        console.error('Poll error:', e);
+                    }
+                }, 3000);
+            },
+
+            stopPolling() {
+                if (this.pollTimer) {
+                    clearInterval(this.pollTimer);
+                    this.pollTimer = null;
+                }
+            },
+
+            async disconnect(connId) {
+                try {
+                    await fetch(`/api/connections/${connId}/disconnect`, { method: 'POST' });
+                    await this.loadConnections();
+                } catch (e) {
+                    alert('Disconnect error: ' + e.message);
+                }
+            },
+
+            async deleteConnection(connId, name) {
+                if (!confirm(`Delete connection "${name}"? This cannot be undone.`)) return;
+                try {
+                    const resp = await fetch(`/api/connections/${connId}`, { method: 'DELETE' });
+                    if (!resp.ok) {
+                        const data = await resp.json();
+                        throw new Error(data.error || 'Failed to delete');
+                    }
+                    await this.loadConnections();
+                } catch (e) {
+                    alert('Delete error: ' + e.message);
+                }
+            }
+        };
+    };
+
+    // Close modal function
+    window.closeImportModal = function() {
+        const modal = document.querySelector('dialog');
+        if (modal) {
+            modal.close();
+        }
+    };
+
+    // Plugin management
+    window.pluginsApp = function() {
+        return {
+            plugins: [],
+            loading: false,
+            statusMsg: '',
+            statusType: 'success',
+
+            async loadPlugins() {
+                this.loading = true;
+                try {
+                    const resp = await fetch('/api/plugins');
+                    this.plugins = await resp.json();
+                } catch (e) {
+                    console.error('Failed to load plugins:', e);
+                    this.plugins = [];
+                } finally {
+                    this.loading = false;
+                }
+            },
+
+            async installPlugin(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                if (!file.name.endsWith('.zip')) {
+                    this.statusMsg = 'Please select a .zip file';
+                    this.statusType = 'error';
+                    return;
+                }
+
+                const formData = new FormData();
+                formData.append('file', file);
+
+                try {
+                    const resp = await fetch('/api/plugins', { method: 'POST', body: formData });
+                    const data = await resp.json();
+                    if (!resp.ok) {
+                        throw new Error(data.error || 'Installation failed');
+                    }
+                    this.statusMsg = `Installed ${data.name} v${data.version} — re-harvest to deploy schemas`;
+                    this.statusType = 'success';
+                    await this.loadPlugins();
+                } catch (e) {
+                    this.statusMsg = 'Install failed: ' + e.message;
+                    this.statusType = 'error';
+                } finally {
+                    event.target.value = '';
+                }
+            },
+
+            async uninstallPlugin(id, name) {
+                if (!confirm(`Uninstall plugin "${name}"? This removes schemas, nodes, and edges contributed by this plugin.`)) return;
+                try {
+                    const resp = await fetch(`/api/plugins/${id}`, { method: 'DELETE' });
+                    if (!resp.ok) {
+                        const data = await resp.json();
+                        throw new Error(data.error || 'Uninstall failed');
+                    }
+                    this.statusMsg = `Uninstalled ${name} — re-harvest to remove plugin functions`;
+                    this.statusType = 'success';
+                    await this.loadPlugins();
+                } catch (e) {
+                    this.statusMsg = 'Uninstall failed: ' + e.message;
+                    this.statusType = 'error';
+                }
+            }
+        };
+    };
+</script>
+
+<style>
+    dialog::backdrop {
+        background-color: rgba(0, 0, 0, 0.5);
+    }
+    
+    dialog {
+        animation: fadeIn 0.2s ease-out;
+    }
+    
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+</style>

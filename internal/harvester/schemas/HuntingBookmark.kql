@@ -1,0 +1,66 @@
+
+.create-merge table HuntingBookmarkRaw (records:dynamic)
+
+.create-or-alter table HuntingBookmarkRaw ingestion json mapping 'HuntingBookmarkRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table HuntingBookmark(
+TenantId:string,
+TimeGenerated:datetime,
+BookmarkId:string,
+BookmarkName:string,
+BookmarkType:string,
+CreatedBy:string,
+UpdatedBy:string,
+CreatedTime:datetime,
+LastUpdatedTime:datetime,
+EventTime:datetime,
+QueryText:string,
+QueryResultRow:string,
+QueryStartTime:datetime,
+QueryEndTime:datetime,
+Notes:string,
+Entities:string,
+SoftDeleted:bool,
+Tags:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function HuntingBookmarkExpand {
+HuntingBookmarkRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+BookmarkId=tostring(events.BookmarkId),
+BookmarkName=tostring(events.BookmarkName),
+BookmarkType=tostring(events.BookmarkType),
+CreatedBy=tostring(events.CreatedBy),
+UpdatedBy=tostring(events.UpdatedBy),
+CreatedTime=todatetime(events.CreatedTime),
+LastUpdatedTime=todatetime(events.LastUpdatedTime),
+EventTime=todatetime(events.EventTime),
+QueryText=tostring(events.QueryText),
+QueryResultRow=tostring(events.QueryResultRow),
+QueryStartTime=todatetime(events.QueryStartTime),
+QueryEndTime=todatetime(events.QueryEndTime),
+Notes=tostring(events.Notes),
+Entities=tostring(events.Entities),
+SoftDeleted=tobool(events.SoftDeleted),
+Tags=tostring(events.Tags),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table HuntingBookmark policy update @'[{"Source": "HuntingBookmarkRaw", "Query": "HuntingBookmarkExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table HuntingBookmark policy update @'[{"Source": "HuntingBookmarkRaw", "Query": "HuntingBookmarkExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

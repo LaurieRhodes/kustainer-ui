@@ -1,0 +1,84 @@
+
+.create-merge table IdentityQueryEventsRaw (records:dynamic)
+
+.create-or-alter table IdentityQueryEventsRaw ingestion json mapping 'IdentityQueryEventsRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table IdentityQueryEvents(
+TenantId:string,
+TimeGenerated:datetime,
+Timestamp:datetime,
+ActionType:string,
+Application:string,
+QueryType:string,
+QueryTarget:string,
+Query:string,
+Protocol:string,
+AccountName:string,
+AccountDomain:string,
+AccountUpn:string,
+AccountSid:string,
+AccountObjectId:string,
+AccountDisplayName:string,
+DeviceName:string,
+IPAddress:string,
+Port:string,
+DestinationDeviceName:string,
+DestinationIPAddress:string,
+DestinationPort:string,
+TargetDeviceName:string,
+TargetAccountUpn:string,
+TargetAccountDisplayName:string,
+Location:string,
+ReportId:string,
+AdditionalFields:dynamic,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function IdentityQueryEventsExpand {
+IdentityQueryEventsRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+Timestamp=todatetime(events.Timestamp),
+ActionType=tostring(events.ActionType),
+Application=tostring(events.Application),
+QueryType=tostring(events.QueryType),
+QueryTarget=tostring(events.QueryTarget),
+Query=tostring(events.Query),
+Protocol=tostring(events.Protocol),
+AccountName=tostring(events.AccountName),
+AccountDomain=tostring(events.AccountDomain),
+AccountUpn=tostring(events.AccountUpn),
+AccountSid=tostring(events.AccountSid),
+AccountObjectId=tostring(events.AccountObjectId),
+AccountDisplayName=tostring(events.AccountDisplayName),
+DeviceName=tostring(events.DeviceName),
+IPAddress=tostring(events.IPAddress),
+Port=tostring(events.Port),
+DestinationDeviceName=tostring(events.DestinationDeviceName),
+DestinationIPAddress=tostring(events.DestinationIPAddress),
+DestinationPort=tostring(events.DestinationPort),
+TargetDeviceName=tostring(events.TargetDeviceName),
+TargetAccountUpn=tostring(events.TargetAccountUpn),
+TargetAccountDisplayName=tostring(events.TargetAccountDisplayName),
+Location=tostring(events.Location),
+ReportId=tostring(events.ReportId),
+AdditionalFields=todynamic(events.AdditionalFields),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table IdentityQueryEvents policy update @'[{"Source": "IdentityQueryEventsRaw", "Query": "IdentityQueryEventsExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table IdentityQueryEvents policy update @'[{"Source": "IdentityQueryEventsRaw", "Query": "IdentityQueryEventsExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

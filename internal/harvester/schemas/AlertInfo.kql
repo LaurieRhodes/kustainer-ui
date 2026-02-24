@@ -1,0 +1,50 @@
+
+.create-merge table AlertInfoRaw (records:dynamic)
+
+.create-or-alter table AlertInfoRaw ingestion json mapping 'AlertInfoRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table AlertInfo(
+TenantId:string,
+TimeGenerated:datetime,
+Timestamp:datetime,
+AlertId:string,
+Title:string,
+Category:string,
+Severity:string,
+ServiceSource:string,
+DetectionSource:string,
+AttackTechniques:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function AlertInfoExpand {
+AlertInfoRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.tenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+Timestamp=todatetime(events.properties.Timestamp),
+AlertId=tostring(events.properties.AlertId),
+Title=tostring(events.properties.Title),
+Category=tostring(events.properties.Category),
+Severity=tostring(events.properties.Severity),
+ServiceSource=tostring(events.properties.ServiceSource),
+DetectionSource=tostring(events.properties.DetectionSource),
+AttackTechniques=tostring(events.properties.AttackTechniques),
+SourceSystem=tostring(events.properties.SourceSystem),
+Type=tostring('AlertInfo'),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table AlertInfo policy update @'[{"Source": "AlertInfoRaw", "Query": "AlertInfoExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table AlertInfo policy update @'[{"Source": "AlertInfoRaw", "Query": "AlertInfoExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

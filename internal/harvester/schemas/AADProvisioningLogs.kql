@@ -1,0 +1,82 @@
+
+.create-merge table AADProvisioningLogsRaw (records:dynamic)
+
+.create-or-alter table AADProvisioningLogsRaw ingestion json mapping 'AADProvisioningLogsRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table AADProvisioningLogs(
+TenantId:string,
+AADTenantId:string,
+TimeGenerated:datetime,
+OperationName:string,
+OperationVersion:string,
+Category:string,
+ResultType:string,
+ResultSignature:string,
+ResultDescription:string,
+DurationMs:long,
+CorrelationId:string,
+Action:string,
+ChangeId:string,
+CycleId:string,
+Id:string,
+InitiatedBy:string,
+JobId:string,
+ModifiedProperties:string,
+ProvisioningSteps:string,
+ServicePrincipal:string,
+SourceIdentity:string,
+SourceSystem:string,
+StatusInfo:string,
+TargetIdentity:string,
+TargetSystem:string,
+ProvisioningAction:string,
+ProvisioningStatusInfo:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function AADProvisioningLogsExpand {
+AADProvisioningLogsRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.tenantId),
+AADTenantId=tostring(events.properties.tenantId),
+TimeGenerated=todatetime(events.['time']),
+OperationName=tostring(events.OperationName),
+OperationVersion=tostring(events.OperationVersion),
+Category=tostring(events.Category),
+ResultType=tostring(events.resultType),
+ResultSignature=tostring(''),
+ResultDescription=tostring(events.ResultDescription),
+DurationMs=tolong(events.durationMs),
+CorrelationId=tostring(events.correlationId),
+Action=tostring(events.properties.action),
+ChangeId=tostring(events.properties.changeId),
+CycleId=tostring(events.properties.cycleId),
+Id=tostring(events.properties.id),
+InitiatedBy=tostring(events.properties.initiatedBy),
+JobId=tostring(events.properties.jobId),
+ModifiedProperties=tostring(events.properties.modifiedProperties),
+ProvisioningSteps=tostring(events.properties.provisioningSteps),
+ServicePrincipal=tostring(events.properties.servicePrincipal),
+SourceIdentity=tostring(events.properties.sourceIdentity),
+SourceSystem=tostring(events.properties.sourceSystem),
+StatusInfo=tostring(events.properties.statusInfo),
+TargetIdentity=tostring(events.properties.targetIdentity),
+TargetSystem=tostring(events.properties.targetSystem),
+ProvisioningAction=tostring(events.properties.provisioningAction),
+ProvisioningStatusInfo=tostring(events.properties.provisioningStatusInfo),
+Type=tostring('AADProvisioningLogs'),
+_ItemId=tostring(''),
+_ResourceId=tostring(''),
+_SubscriptionId=tostring(''),
+_TimeReceived=todatetime(now())}
+
+.alter table AADProvisioningLogs policy update @'[{"Source": "AADProvisioningLogsRaw", "Query": "AADProvisioningLogsExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table AADProvisioningLogs policy update @'[{"Source": "AADProvisioningLogsRaw", "Query": "AADProvisioningLogsExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

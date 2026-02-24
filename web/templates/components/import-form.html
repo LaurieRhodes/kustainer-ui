@@ -1,0 +1,287 @@
+<!-- Import File Modal Content -->
+<div class="bg-white rounded-lg">
+    <div x-data="importForm()">
+        <!-- Modal Header -->
+        <div class="px-6 py-4 border-b border-gray-300 flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-gray-900">Import Data from File</h2>
+            <button @click="window.closeImportModal()" class="text-gray-400 hover:text-gray-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+    <!-- Modal Body -->
+    <div class="px-6 py-6 max-h-[calc(100vh-200px)] overflow-y-auto">
+        <!-- Step Indicator -->
+        <div class="mb-6">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center">
+                    <div :class="step >= 1 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'" 
+                         class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium">
+                        1
+                    </div>
+                    <div class="ml-2 text-sm" :class="step >= 1 ? 'text-gray-900 font-medium' : 'text-gray-500'">
+                        Select Target
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <div :class="step >= 2 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'" 
+                         class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium">
+                        2
+                    </div>
+                    <div class="ml-2 text-sm" :class="step >= 2 ? 'text-gray-900 font-medium' : 'text-gray-500'">
+                        Upload File
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <div :class="step >= 3 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'" 
+                         class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium">
+                        3
+                    </div>
+                    <div class="ml-2 text-sm" :class="step >= 3 ? 'text-gray-900 font-medium' : 'text-gray-500'">
+                        Preview & Import
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 1: Select Target -->
+        <div x-show="step === 1" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Database</label>
+                <select x-model="database" class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Select database...</option>
+                    {{range .Databases}}
+                    <option value="{{.Name}}">{{.Name}}</option>
+                    {{end}}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Table</label>
+                <div class="flex space-x-2">
+                    <select x-model="tableOption" @change="if(tableOption !== 'new') { tableName = tableOption; }" 
+                            class="flex-1 border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="new">+ Create New Table</option>
+                        <option value="" disabled>──────────────</option>
+                        <template x-for="table in tables" :key="table">
+                            <option :value="table" x-text="table"></option>
+                        </template>
+                    </select>
+                </div>
+            </div>
+
+            <div x-show="tableOption === 'new'">
+                <label class="block text-sm font-medium text-gray-700 mb-2">New Table Name</label>
+                <input x-model="tableName" type="text" placeholder="Enter table name..." 
+                       class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <p class="mt-1 text-xs text-gray-500">
+                    Table names can include letters, numbers, underscores, and hyphens (max 1024 characters)
+                </p>
+            </div>
+
+            <div class="flex justify-end mt-6">
+                <button @click="nextStep()" :disabled="!database || !tableName"
+                        :class="!database || !tableName ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'"
+                        class="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium">
+                    Next: Upload File →
+                </button>
+            </div>
+        </div>
+
+        <!-- Step 2: Upload File -->
+        <div x-show="step === 2" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Upload File</label>
+                
+                <!-- File Drop Zone -->
+                <div @dragover.prevent="dragOver = true" 
+                     @dragleave.prevent="dragOver = false"
+                     @drop.prevent="handleDrop($event)"
+                     :class="dragOver ? 'border-blue-500 bg-blue-50' : 'border-gray-300'"
+                     class="border-2 border-dashed rounded-lg p-8 text-center transition-colors">
+                    
+                    <input type="file" x-ref="fileInput" @change="handleFileSelect($event); $event.stopPropagation();" 
+                           accept=".csv,.json,.parquet,.tsv,.txt" 
+                           class="hidden">
+                    
+                    <template x-if="!file">
+                        <div>
+                            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                            </svg>
+                            <p class="mt-2 text-sm text-gray-600">Drag and drop your file here, or</p>
+                            <button @click.prevent="$refs.fileInput.click()" type="button"
+                                    class="mt-2 inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+                                Browse Files
+                            </button>
+                            <p class="mt-2 text-xs text-gray-500">
+                                Supported: CSV, JSON, Parquet, TSV (max 1 GB)
+                            </p>
+                        </div>
+                    </template>
+                    
+                    <template x-if="file">
+                        <div class="flex items-center justify-between p-4 bg-white rounded border border-gray-200">
+                            <div class="flex items-center flex-1 min-w-0">
+                                <svg class="flex-shrink-0 h-8 w-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                </svg>
+                                <div class="ml-3 flex-1 min-w-0">
+                                    <p class="text-sm font-medium text-gray-900 truncate" x-text="file ? file.name : ''"></p>
+                                    <p class="text-xs text-gray-500" x-text="file ? formatFileSize(file.size) : ''"></p>
+                                </div>
+                            </div>
+                            <button @click.prevent="file = null" type="button" class="ml-4 text-gray-400 hover:text-red-600">
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <div class="flex justify-between mt-6">
+                <button @click="prevStep()" 
+                        class="px-4 py-2 border border-gray-300 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-50">
+                    ← Back
+                </button>
+                <button @click="previewFile()" :disabled="!file || uploading"
+                        :class="!file || uploading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'"
+                        class="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium">
+                    <span x-show="!uploading">Preview & Configure →</span>
+                    <span x-show="uploading">Uploading...</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Step 3: Preview & Import -->
+        <div x-show="step === 3" class="space-y-4">
+            <!-- File Info -->
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center justify-between">
+                <div class="flex items-center">
+                    <svg class="w-5 h-5 text-blue-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    <div>
+                        <p class="text-sm font-medium text-blue-900" x-text="file ? file.name : ''"></p>
+                        <p class="text-xs text-blue-700" x-text="previewRows + ' rows detected'"></p>
+                    </div>
+                </div>
+                <button @click="prevStep()" class="text-sm text-blue-700 hover:text-blue-900 font-medium">
+                    Change File
+                </button>
+            </div>
+
+            <!-- Data Preview -->
+            <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                <h3 class="text-sm font-medium text-gray-900 mb-3">Data Preview (first 5 rows)</h3>
+                
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-xs border-collapse">
+                        <thead class="bg-white">
+                            <tr>
+                                <template x-for="(col, idx) in previewColumns" :key="idx">
+                                    <th class="px-3 py-2 text-left font-medium text-gray-700 border-b border-r border-gray-200">
+                                        <div class="min-w-[120px]">
+                                            <div x-text="col" class="font-semibold mb-1"></div>
+                                            <select x-model="columnTypes[idx]" 
+                                                    class="w-full text-xs border border-gray-300 rounded px-2 py-1 bg-white">
+                                                <template x-for="type in kustoTypes" :key="type.value">
+                                                    <option :value="type.value" x-text="type.label"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                    </th>
+                                </template>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white">
+                            <template x-for="(row, idx) in previewData.slice(0, 5)" :key="idx">
+                                <tr class="border-b border-gray-100">
+                                    <template x-for="(val, i) in row" :key="i">
+                                        <td class="px-3 py-2 text-gray-600 border-r border-gray-100">
+                                            <div class="truncate max-w-[200px]" :title="val" x-text="val"></div>
+                                        </td>
+                                    </template>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Import Options -->
+            <div class="space-y-3">
+                <h3 class="text-sm font-medium text-gray-900">Import Options</h3>
+                
+                <label class="flex items-start">
+                    <input type="checkbox" x-model="firstRowHeader" @change="updatePreview()" 
+                           class="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                    <div class="ml-2">
+                        <span class="text-sm text-gray-700 font-medium">First row is column header</span>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            Uncheck if your data doesn't have headers. Column names will be auto-generated (Column1, Column2, etc.)
+                        </p>
+                    </div>
+                </label>
+                
+                <label class="flex items-start">
+                    <input type="checkbox" x-model="ignoreErrors" 
+                           class="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                    <div class="ml-2">
+                        <span class="text-sm text-gray-700 font-medium">Ignore data format errors</span>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            Continue importing even if some values don't match the specified column type
+                        </p>
+                    </div>
+                </label>
+            </div>
+
+            <div class="flex justify-between mt-6">
+                <button @click="prevStep()" 
+                        class="px-4 py-2 border border-gray-300 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-50">
+                    ← Back
+                </button>
+                <button @click="importData()" :disabled="importing"
+                        :class="importing ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'"
+                        class="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium">
+                    <span x-show="!importing" x-text="'Import ' + previewRows + ' rows →'"></span>
+                    <span x-show="importing">Importing...</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Success Message -->
+        <div x-show="success" class="bg-green-50 border border-green-200 rounded-lg p-4">
+            <div class="flex">
+                <svg class="h-5 w-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <div class="ml-3">
+                    <p class="text-sm text-green-800">
+                        Data imported successfully! <span x-text="successMessage"></span>
+                    </p>
+                    <button @click="window.closeImportModal(); window.location.reload();" 
+                            class="mt-2 text-sm text-green-700 underline">
+                        Close and refresh
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Message -->
+        <div x-show="error" class="bg-red-50 border border-red-200 rounded-lg p-4">
+            <div class="flex">
+                <svg class="h-5 w-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <div class="ml-3">
+                    <p class="text-sm text-red-800" x-text="errorMessage"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

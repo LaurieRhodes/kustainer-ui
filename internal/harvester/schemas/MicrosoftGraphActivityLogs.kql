@@ -1,0 +1,86 @@
+
+.create-merge table MicrosoftGraphActivityLogsRaw (records:dynamic)
+
+.create-or-alter table MicrosoftGraphActivityLogsRaw ingestion json mapping 'MicrosoftGraphActivityLogsRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table MicrosoftGraphActivityLogs(
+TenantId:string,
+TimeGenerated:datetime,
+Location:string,
+RequestId:string,
+OperationId:string,
+ClientRequestId:string,
+ApiVersion:string,
+RequestMethod:string,
+ResponseStatusCode:int,
+AadTenantId:string,
+IPAddress:string,
+UserAgent:string,
+RequestUri:string,
+DurationMs:int,
+ResponseSizeBytes:int,
+SignInActivityId:string,
+Roles:string,
+TokenIssuedAt:datetime,
+AppId:string,
+UserId:string,
+ServicePrincipalId:string,
+Scopes:string,
+IdentityProvider:string,
+ClientAuthMethod:int,
+Wids:string,
+ATContent:string,
+ATContentH:string,
+ATContentP:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function MicrosoftGraphActivityLogsExpand {
+MicrosoftGraphActivityLogsRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.tenantId),
+TimeGenerated=todatetime(events.['time']),
+Location=tostring(events.location),
+RequestId=tostring(events.properties.requestId),
+OperationId=tostring(events.properties.operationId),
+ClientRequestId=tostring(events.properties.clientRequestId),
+ApiVersion=tostring(events.properties.apiVersion),
+RequestMethod=tostring(events.properties.requestMethod),
+ResponseStatusCode=toint(events.properties.responseStatusCode),
+AadTenantId=tostring(events.properties.tenantId),
+IPAddress=tostring(events.properties.ipAddress),
+UserAgent=tostring(events.properties.userAgent),
+RequestUri=tostring(events.properties.requestUri),
+DurationMs=toint(events.properties.durationMs),
+ResponseSizeBytes=toint(events.properties.responseSizeBytes),
+SignInActivityId=tostring(events.properties.signInActivityId),
+Roles=tostring(events.properties.roles),
+TokenIssuedAt=todatetime(events.properties.tokenIssuedAt),
+AppId=tostring(events.properties.appId),
+UserId=tostring(events.properties.UserPrincipalObjectID),
+ServicePrincipalId=tostring(events.properties.servicePrincipalObjectID),
+Scopes=tostring(events.properties.scopes),
+IdentityProvider=tostring(events.properties.identityProvider),
+ClientAuthMethod=toint(events.properties.clientAuthMethod),
+Wids=tostring(events.properties.wids),
+ATContent=tostring(events.properties.atContent),
+ATContentH=tostring(events.properties.atContentH),
+ATContentP=tostring(events.properties.atContentP),
+SourceSystem=tostring(''),
+Type=tostring('MicrosoftGraphActivityLogs'),
+_ItemId=tostring(''),
+_ResourceId=tostring(events.resourceId),
+_SubscriptionId=tostring(''),
+_TimeReceived=todatetime(now())}
+
+.alter table MicrosoftGraphActivityLogs policy update @'[{"Source": "MicrosoftGraphActivityLogsRaw", "Query": "MicrosoftGraphActivityLogsExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table MicrosoftGraphActivityLogs policy update @'[{"Source": "MicrosoftGraphActivityLogsRaw", "Query": "MicrosoftGraphActivityLogsExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

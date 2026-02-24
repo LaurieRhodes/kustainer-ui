@@ -1,0 +1,90 @@
+
+.create-merge table AWSVPCFlowRaw (records:dynamic)
+
+.create-or-alter table AWSVPCFlowRaw ingestion json mapping 'AWSVPCFlowRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table AWSVPCFlow(
+TenantId:string,
+TimeGenerated:datetime,
+Version:int,
+AccountId:string,
+InterfaceId:string,
+SrcAddr:string,
+DstAddr:string,
+SrcPort:int,
+DstPort:int,
+Protocol:int,
+Packets:int,
+Bytes:long,
+End:datetime,
+Action:string,
+LogStatus:string,
+VpcId:string,
+SubnetId:string,
+InstanceId:string,
+TcpFlags:int,
+TrafficType:string,
+PktSrcAddr:string,
+PktDstAddr:string,
+Region:string,
+AzId:string,
+SublocationType:string,
+SublocationId:string,
+PktSrcAwsService:string,
+PktDstAwsService:string,
+FlowDirection:string,
+TrafficPath:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function AWSVPCFlowExpand {
+AWSVPCFlowRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+Version=toint(events.Version),
+AccountId=tostring(events.AccountId),
+InterfaceId=tostring(events.InterfaceId),
+SrcAddr=tostring(events.SrcAddr),
+DstAddr=tostring(events.DstAddr),
+SrcPort=toint(events.SrcPort),
+DstPort=toint(events.DstPort),
+Protocol=toint(events.Protocol),
+Packets=toint(events.Packets),
+Bytes=tolong(events.Bytes),
+End=todatetime(events.End),
+Action=tostring(events.Action),
+LogStatus=tostring(events.LogStatus),
+VpcId=tostring(events.VpcId),
+SubnetId=tostring(events.SubnetId),
+InstanceId=tostring(events.InstanceId),
+TcpFlags=toint(events.TcpFlags),
+TrafficType=tostring(events.TrafficType),
+PktSrcAddr=tostring(events.PktSrcAddr),
+PktDstAddr=tostring(events.PktDstAddr),
+Region=tostring(events.Region),
+AzId=tostring(events.AzId),
+SublocationType=tostring(events.SublocationType),
+SublocationId=tostring(events.SublocationId),
+PktSrcAwsService=tostring(events.PktSrcAwsService),
+PktDstAwsService=tostring(events.PktDstAwsService),
+FlowDirection=tostring(events.FlowDirection),
+TrafficPath=tostring(events.TrafficPath),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table AWSVPCFlow policy update @'[{"Source": "AWSVPCFlowRaw", "Query": "AWSVPCFlowExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table AWSVPCFlow policy update @'[{"Source": "AWSVPCFlowRaw", "Query": "AWSVPCFlowExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

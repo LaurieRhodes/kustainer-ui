@@ -1,0 +1,76 @@
+
+.create-merge table AADUserRiskEventsRaw (records:dynamic)
+
+.create-or-alter table AADUserRiskEventsRaw ingestion json mapping 'AADUserRiskEventsRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table AADUserRiskEvents(
+TenantId:string,
+Activity:string,
+ActivityDateTime:datetime,
+AdditionalInfo:dynamic,
+CorrelationId:string,
+DetectedDateTime:datetime,
+DetectionTimingType:string,
+Id:string,
+IpAddress:string,
+LastUpdatedDateTime:datetime,
+Location:dynamic,
+RequestId:string,
+RiskDetail:string,
+RiskEventType:string,
+RiskLevel:string,
+RiskState:string,
+Source:string,
+TokenIssuerType:string,
+UserDisplayName:string,
+UserId:string,
+UserPrincipalName:string,
+TimeGenerated:datetime,
+OperationName:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function AADUserRiskEventsExpand {
+AADUserRiskEventsRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.tenantId),
+Activity=tostring(events.properties.activity),
+ActivityDateTime=todatetime(events.properties.activityDateTime),
+AdditionalInfo=todynamic(events.properties.additionalInfo),
+CorrelationId=tostring(events.correlationId),
+DetectedDateTime=todatetime(events.properties.detectedDateTime),
+DetectionTimingType=tostring(events.properties.detectionTimingType),
+Id=tostring(events.properties.id),
+IpAddress=tostring(events.properties.ipAddress),
+LastUpdatedDateTime=todatetime(events.properties.lastUpdatedDateTime),
+Location=todynamic(events.properties.location),
+RequestId=tostring(events.properties.requestId),
+RiskDetail=tostring(events.properties.riskDetail),
+RiskEventType=tostring(events.properties.riskEventType),
+RiskLevel=tostring(events.properties.riskLevel),
+RiskState=tostring(events.properties.riskState),
+Source=tostring(events.properties.source),
+TokenIssuerType=tostring(events.properties.tokenIssuerType),
+UserDisplayName=tostring(events.properties.userDisplayName),
+UserId=tostring(events.properties.userId),
+UserPrincipalName=tostring(events.properties.userPrincipalName),
+TimeGenerated=todatetime(events.['time']),
+OperationName=tostring(events.operationName),
+SourceSystem=tostring(''),
+Type=tostring(events.category),
+_ItemId=tostring(''),
+_ResourceId=tostring(events.resourceId),
+_SubscriptionId=tostring(''),
+_TimeReceived=todatetime(now())}
+
+.alter table AADUserRiskEvents policy update @'[{"Source": "AADUserRiskEventsRaw", "Query": "AADUserRiskEventsExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table AADUserRiskEvents policy update @'[{"Source": "AADUserRiskEventsRaw", "Query": "AADUserRiskEventsExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

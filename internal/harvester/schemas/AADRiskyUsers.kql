@@ -1,0 +1,56 @@
+
+.create-merge table AADRiskyUsersRaw (records:dynamic)
+
+.create-or-alter table AADRiskyUsersRaw ingestion json mapping 'AADRiskyUsersRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table AADRiskyUsers(
+TenantId:string,
+Id:string,
+IsDeleted:bool,
+IsProcessing:bool,
+RiskDetail:string,
+RiskLastUpdatedDateTime:datetime,
+RiskLevel:string,
+RiskState:string,
+UserDisplayName:string,
+UserPrincipalName:string,
+TimeGenerated:datetime,
+OperationName:string,
+CorrelationId:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function AADRiskyUsersExpand {
+AADRiskyUsersRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.tenantId),
+Id=tostring(events.properties.id),
+IsDeleted=tobool(events.properties.isDeleted),
+IsProcessing=tobool(events.properties.isProcessing),
+RiskDetail=tostring(events.properties.isDeleted),
+RiskLastUpdatedDateTime=todatetime(events.properties.riskLastUpdatedDateTime),
+RiskLevel=tostring(events.properties.riskLevel),
+RiskState=tostring(events.properties.riskState),
+UserDisplayName=tostring(events.properties.userDisplayName),
+UserPrincipalName=tostring(events.properties.userPrincipalName),
+TimeGenerated=todatetime(events.['time']),
+OperationName=tostring(events.operationName),
+CorrelationId=tostring(events.correlationId),
+SourceSystem=tostring(events.resourceId),
+Type=tostring(events.category),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table AADRiskyUsers policy update @'[{"Source": "AADRiskyUsersRaw", "Query": "AADRiskyUsersExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table AADRiskyUsers policy update @'[{"Source": "AADRiskyUsersRaw", "Query": "AADRiskyUsersExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

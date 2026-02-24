@@ -1,0 +1,58 @@
+
+.create-merge table UrlClickEventsRaw (records:dynamic)
+
+.create-or-alter table UrlClickEventsRaw ingestion json mapping 'UrlClickEventsRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table UrlClickEvents(
+TenantId:string,
+Timestamp:datetime,
+TimeGenerated:datetime,
+Url:string,
+ActionType:string,
+AccountUpn:string,
+Workload:string,
+NetworkMessageId:string,
+IPAddress:string,
+ThreatTypes:string,
+DetectionMethods:string,
+IsClickedThrough:bool,
+UrlChain:string,
+ReportId:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function UrlClickEventsExpand {
+UrlClickEventsRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+Timestamp=todatetime(events.Timestamp),
+TimeGenerated=todatetime(events.TimeGenerated),
+Url=tostring(events.Url),
+ActionType=tostring(events.ActionType),
+AccountUpn=tostring(events.AccountUpn),
+Workload=tostring(events.Workload),
+NetworkMessageId=tostring(events.NetworkMessageId),
+IPAddress=tostring(events.IPAddress),
+ThreatTypes=tostring(events.ThreatTypes),
+DetectionMethods=tostring(events.DetectionMethods),
+IsClickedThrough=tobool(events.IsClickedThrough),
+UrlChain=tostring(events.UrlChain),
+ReportId=tostring(events.ReportId),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table UrlClickEvents policy update @'[{"Source": "UrlClickEventsRaw", "Query": "UrlClickEventsExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table UrlClickEvents policy update @'[{"Source": "UrlClickEventsRaw", "Query": "UrlClickEventsExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

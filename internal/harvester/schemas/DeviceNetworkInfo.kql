@@ -1,0 +1,68 @@
+
+.create-merge table DeviceNetworkInfoRaw (records:dynamic)
+
+.create-or-alter table DeviceNetworkInfoRaw ingestion json mapping 'DeviceNetworkInfoRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table DeviceNetworkInfo(
+TenantId:string,
+ConnectedNetworks:dynamic,
+DefaultGateways:dynamic,
+DeviceId:string,
+DeviceName:string,
+DnsAddresses:dynamic,
+IPAddresses:dynamic,
+IPv4Dhcp:string,
+IPv6Dhcp:string,
+MacAddress:string,
+MachineGroup:string,
+NetworkAdapterName:string,
+NetworkAdapterStatus:string,
+NetworkAdapterType:string,
+ReportId:long,
+TimeGenerated:datetime,
+Timestamp:datetime,
+TunnelType:string,
+NetworkAdapterVendor:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function DeviceNetworkInfoExpand {
+DeviceNetworkInfoRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+ConnectedNetworks=todynamic(events.ConnectedNetworks),
+DefaultGateways=todynamic(events.DefaultGateways),
+DeviceId=tostring(events.DeviceId),
+DeviceName=tostring(events.DeviceName),
+DnsAddresses=todynamic(events.DnsAddresses),
+IPAddresses=todynamic(events.IPAddresses),
+IPv4Dhcp=tostring(events.IPv4Dhcp),
+IPv6Dhcp=tostring(events.IPv6Dhcp),
+MacAddress=tostring(events.MacAddress),
+MachineGroup=tostring(events.MachineGroup),
+NetworkAdapterName=tostring(events.NetworkAdapterName),
+NetworkAdapterStatus=tostring(events.NetworkAdapterStatus),
+NetworkAdapterType=tostring(events.NetworkAdapterType),
+ReportId=tolong(events.ReportId),
+TimeGenerated=todatetime(events.TimeGenerated),
+Timestamp=todatetime(events.Timestamp),
+TunnelType=tostring(events.TunnelType),
+NetworkAdapterVendor=tostring(events.NetworkAdapterVendor),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table DeviceNetworkInfo policy update @'[{"Source": "DeviceNetworkInfoRaw", "Query": "DeviceNetworkInfoExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table DeviceNetworkInfo policy update @'[{"Source": "DeviceNetworkInfoRaw", "Query": "DeviceNetworkInfoExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

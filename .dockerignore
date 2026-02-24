@@ -1,0 +1,30 @@
+# Build artifacts
+bin/
+tmp/
+*.exe
+*.dll
+*.so
+*.dylib
+kustainer-ui
+
+# Dev/IDE
+.git/
+.github/
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Config (user-specific)
+.env
+config.json
+
+# Documentation
+docs/
+*.md
+!web/**/*.md
+LICENSE
+
+# OS
+.DS_Store
+Thumbs.db

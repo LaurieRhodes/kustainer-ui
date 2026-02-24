@@ -1,0 +1,84 @@
+
+.create-merge table BehaviorAnalyticsRaw (records:dynamic)
+
+.create-or-alter table BehaviorAnalyticsRaw ingestion json mapping 'BehaviorAnalyticsRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table BehaviorAnalytics(
+TenantId:string,
+SourceRecordId:string,
+TimeGenerated:datetime,
+TimeProcessed:datetime,
+ActivityType:string,
+ActionType:string,
+UserName:string,
+UserPrincipalName:string,
+EventSource:string,
+SourceIPAddress:string,
+SourceIPLocation:string,
+SourceDevice:string,
+DestinationIPAddress:string,
+DestinationIPLocation:string,
+DestinationDevice:string,
+EventVendor:string,
+EventProductVersion:string,
+ActorName:string,
+ActorPrincipalName:string,
+TargetName:string,
+TargetPrincipalName:string,
+Device:string,
+UsersInsights:dynamic,
+DevicesInsights:dynamic,
+ActivityInsights:dynamic,
+SourceSystem:string,
+NativeTableName:string,
+InvestigationPriority:int,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function BehaviorAnalyticsExpand {
+BehaviorAnalyticsRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+SourceRecordId=tostring(events.SourceRecordId),
+TimeGenerated=todatetime(events.TimeGenerated),
+TimeProcessed=todatetime(events.TimeProcessed),
+ActivityType=tostring(events.ActivityType),
+ActionType=tostring(events.ActionType),
+UserName=tostring(events.UserName),
+UserPrincipalName=tostring(events.UserPrincipalName),
+EventSource=tostring(events.EventSource),
+SourceIPAddress=tostring(events.SourceIPAddress),
+SourceIPLocation=tostring(events.SourceIPLocation),
+SourceDevice=tostring(events.SourceDevice),
+DestinationIPAddress=tostring(events.DestinationIPAddress),
+DestinationIPLocation=tostring(events.DestinationIPLocation),
+DestinationDevice=tostring(events.DestinationDevice),
+EventVendor=tostring(events.EventVendor),
+EventProductVersion=tostring(events.EventProductVersion),
+ActorName=tostring(events.ActorName),
+ActorPrincipalName=tostring(events.ActorPrincipalName),
+TargetName=tostring(events.TargetName),
+TargetPrincipalName=tostring(events.TargetPrincipalName),
+Device=tostring(events.Device),
+UsersInsights=todynamic(events.UsersInsights),
+DevicesInsights=todynamic(events.DevicesInsights),
+ActivityInsights=todynamic(events.ActivityInsights),
+SourceSystem=tostring(events.SourceSystem),
+NativeTableName=tostring(events.NativeTableName),
+InvestigationPriority=toint(events.InvestigationPriority),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table BehaviorAnalytics policy update @'[{"Source": "BehaviorAnalyticsRaw", "Query": "BehaviorAnalyticsExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table BehaviorAnalytics policy update @'[{"Source": "BehaviorAnalyticsRaw", "Query": "BehaviorAnalyticsExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

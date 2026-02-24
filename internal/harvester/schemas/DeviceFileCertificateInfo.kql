@@ -1,0 +1,72 @@
+
+.create-merge table DeviceFileCertificateInfoRaw (records:dynamic)
+
+.create-or-alter table DeviceFileCertificateInfoRaw ingestion json mapping 'DeviceFileCertificateInfoRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table DeviceFileCertificateInfo(
+TenantId:string,
+CertificateSerialNumber:string,
+CrlDistributionPointUrls:string,
+DeviceId:string,
+DeviceName:string,
+IsRootSignerMicrosoft:bool,
+IsSigned:bool,
+IsTrusted:bool,
+Issuer:string,
+IssuerHash:string,
+MachineGroup:string,
+ReportId:long,
+SHA1:string,
+SignatureType:string,
+Signer:string,
+SignerHash:string,
+Timestamp:datetime,
+TimeGenerated:datetime,
+CertificateCountersignatureTime:datetime,
+CertificateCreationTime:datetime,
+CertificateExpirationTime:datetime,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function DeviceFileCertificateInfoExpand {
+DeviceFileCertificateInfoRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.tenantId),
+CertificateSerialNumber=tostring(events.properties.CertificateSerialNumber),
+CrlDistributionPointUrls=tostring(events.properties.CrlDistributionPointUrls),
+DeviceId=tostring(events.properties.DeviceId),
+DeviceName=tostring(events.properties.DeviceName),
+IsRootSignerMicrosoft=tobool(events.properties.IsRootSignerMicrosoft),
+IsSigned=tobool(events.properties.IsSigned),
+IsTrusted=tobool(events.properties.IsTrusted),
+Issuer=tostring(events.properties.Issuer),
+IssuerHash=tostring(events.properties.IssuerHash),
+MachineGroup=tostring(events.properties.MachineGroup),
+ReportId=tolong(events.properties.ReportId),
+SHA1=tostring(events.properties.SHA1),
+SignatureType=tostring(events.properties.SignatureType),
+Signer=tostring(events.properties.Signer),
+SignerHash=tostring(events.properties.SignerHash),
+Timestamp=todatetime(events.properties.Timestamp),
+TimeGenerated=todatetime(events.properties.Timestamp),
+CertificateCountersignatureTime=todatetime(events.properties.CertificateCountersignatureTime),
+CertificateCreationTime=todatetime(events.properties.CertificateCreationTime),
+CertificateExpirationTime=todatetime(events.properties.CertificateExpirationTime),
+SourceSystem=tostring(events.properties.SourceSystem),
+Type=tostring(events.properties.Type),
+_ItemId=tostring(''),
+_ResourceId=tostring(''),
+_SubscriptionId=tostring(''),
+_TimeReceived=todatetime(now())}
+
+.alter table DeviceFileCertificateInfo policy update @'[{"Source": "DeviceFileCertificateInfoRaw", "Query": "DeviceFileCertificateInfoExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table DeviceFileCertificateInfo policy update @'[{"Source": "DeviceFileCertificateInfoRaw", "Query": "DeviceFileCertificateInfoExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

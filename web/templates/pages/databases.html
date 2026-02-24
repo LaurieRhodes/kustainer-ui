@@ -1,0 +1,362 @@
+<!-- Databases Page -->
+<div class="flex flex-col h-full bg-white" x-data="databasesApp()" x-init="loadStats()">
+    <!-- Page Header -->
+    <div class="h-12 bg-gray-50 border-b border-gray-300 flex items-center justify-between px-6">
+        <h2 class="text-lg font-semibold text-gray-900">Databases</h2>
+        <div class="flex items-center space-x-2">
+            <a href="/data-sources" 
+               class="flex items-center space-x-1 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded hover:bg-gray-50">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                </svg>
+                <span>Import Data</span>
+            </a>
+            <button @click="showCreate = true"
+                    class="flex items-center space-x-1 px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-700">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+                <span>Create Database</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Databases Table -->
+    <div class="flex-1 overflow-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50 sticky top-0">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Database</th>
+                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Tables</th>
+                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Rows</th>
+                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Size</th>
+                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Extents</th>
+                    <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Health</th>
+                    <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+                {{range .Databases}}
+                <tr class="hover:bg-gray-50" id="db-row-{{.Name}}">
+                    <!-- Database Name -->
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 text-blue-600 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>
+                            </svg>
+                            <a href="/query?database={{.Name}}" class="text-sm font-medium text-gray-900 hover:text-blue-600">{{.Name}}</a>
+                        </div>
+                    </td>
+                    <!-- Tables (hydrated) -->
+                    <td class="px-4 py-3 whitespace-nowrap text-right text-sm text-gray-500"
+                        id="db-tables-{{.Name}}">
+                        <span class="inline-block w-8 h-3 bg-gray-100 rounded animate-pulse"></span>
+                    </td>
+                    <!-- Rows (hydrated) -->
+                    <td class="px-4 py-3 whitespace-nowrap text-right text-sm text-gray-500"
+                        id="db-rows-{{.Name}}">
+                        <span class="inline-block w-16 h-3 bg-gray-100 rounded animate-pulse"></span>
+                    </td>
+                    <!-- Size (hydrated) -->
+                    <td class="px-4 py-3 whitespace-nowrap text-right text-sm text-gray-500"
+                        id="db-size-{{.Name}}">
+                        <span class="inline-block w-14 h-3 bg-gray-100 rounded animate-pulse"></span>
+                    </td>
+                    <!-- Extents (hydrated) -->
+                    <td class="px-4 py-3 whitespace-nowrap text-right text-sm text-gray-500"
+                        id="db-extents-{{.Name}}">
+                        <span class="inline-block w-8 h-3 bg-gray-100 rounded animate-pulse"></span>
+                    </td>
+                    <!-- Health (hydrated) -->
+                    <td class="px-4 py-3 whitespace-nowrap text-center"
+                        id="db-health-{{.Name}}">
+                        <span class="inline-block w-10 h-3 bg-gray-100 rounded animate-pulse"></span>
+                    </td>
+                    <!-- Actions -->
+                    <td class="px-4 py-3 whitespace-nowrap text-right text-sm space-x-3">
+                        <a href="/query?database={{.Name}}" class="text-gray-500 hover:text-gray-700 font-medium">Query</a>
+                        <button @click="startDefrag('{{.Name}}')" 
+                                class="text-blue-600 hover:text-blue-900 font-medium"
+                                title="Compact database extents">Compact</button>
+                        <button @click="deleteDatabase('{{.Name}}')" class="text-red-600 hover:text-red-900 font-medium">Delete</button>
+                    </td>
+                </tr>
+                {{else}}
+                <tr>
+                    <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+                        <div class="flex flex-col items-center">
+                            <svg class="w-12 h-12 text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>
+                            </svg>
+                            <p class="text-sm">No databases found</p>
+                            <button @click="showCreate = true" class="mt-2 text-blue-600 hover:text-blue-700 text-sm font-medium">
+                                Create your first database
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Create Database Modal -->
+    <div x-show="showCreate" x-cloak 
+         class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4" @click.away="showCreate = false">
+            <div class="px-6 py-4 border-b border-gray-200">
+                <h3 class="text-lg font-medium text-gray-900">Create Database</h3>
+            </div>
+            
+            <form hx-post="/api/databases" hx-swap="none" 
+                  @htmx:after-request="showCreate = false; window.location.reload()"
+                  class="px-6 py-4">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Database Name <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" name="name" required 
+                           class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           placeholder="Enter database name">
+                </div>
+                
+                <div class="mb-6">
+                    <label class="flex items-center">
+                        <input type="checkbox" name="persistent" value="true" 
+                               class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                        <span class="ml-2 text-sm text-gray-700">
+                            Persistent storage (save data to disk)
+                        </span>
+                    </label>
+                </div>
+                
+                <div class="flex justify-end space-x-3">
+                    <button type="button" @click="showCreate = false" 
+                            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50">
+                        Cancel
+                    </button>
+                    <button type="submit" 
+                            class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700">
+                        Create Database
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Defrag Progress Modal -->
+    <div x-show="defragActive" x-cloak 
+         class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-xl max-w-lg w-full mx-4">
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                <h3 class="text-lg font-medium text-gray-900">
+                    Compact Database: <span x-text="defragDb" class="text-blue-600"></span>
+                </h3>
+                <button @click="defragActive = false; loadStats()" x-show="defragDone"
+                        class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="px-6 py-4 max-h-80 overflow-y-auto">
+                <!-- Progress bar -->
+                <div x-show="defragTotal > 0" class="mb-3">
+                    <div class="flex justify-between text-xs text-gray-500 mb-1">
+                        <span x-text="defragIndex + ' / ' + defragTotal + ' tables'"></span>
+                        <span x-text="Math.round(defragIndex / defragTotal * 100) + '%'"></span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div class="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                             :style="'width: ' + (defragTotal > 0 ? (defragIndex / defragTotal * 100) : 0) + '%'"></div>
+                    </div>
+                </div>
+                <!-- Log entries -->
+                <div class="space-y-1 font-mono text-xs">
+                    <template x-for="(entry, i) in defragLog" :key="i">
+                        <div :class="{
+                            'text-gray-600': entry.phase === 'scan',
+                            'text-blue-600': entry.phase === 'compact' && !entry.after,
+                            'text-green-600': entry.phase === 'compact' && entry.after,
+                            'text-purple-600': entry.phase === 'cleanup',
+                            'text-red-600': entry.phase === 'error',
+                            'text-green-700 font-semibold': entry.phase === 'done'
+                        }" x-text="entry.message"></div>
+                    </template>
+                </div>
+                <!-- Spinner -->
+                <div x-show="!defragDone" class="flex items-center mt-3 text-sm text-gray-500">
+                    <svg class="animate-spin h-4 w-4 mr-2 text-blue-600" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                    </svg>
+                    <span>Compacting...</span>
+                </div>
+            </div>
+            <div class="px-6 py-3 border-t border-gray-200 flex justify-end">
+                <button @click="defragActive = false; loadStats()" x-show="defragDone"
+                        class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function databasesApp() {
+    return {
+        showCreate: false,
+        defragActive: false,
+        defragDone: false,
+        defragDb: '',
+        defragLog: [],
+        defragIndex: 0,
+        defragTotal: 0,
+
+        // Format helpers
+        fmtNum(n) { return n != null ? n.toLocaleString() : '—'; },
+        fmtSize(mb) {
+            if (mb == null) return '—';
+            if (mb >= 1024) return (mb / 1024).toFixed(1) + ' GB';
+            if (mb >= 1) return mb.toFixed(1) + ' MB';
+            return (mb * 1024).toFixed(0) + ' KB';
+        },
+
+        // Progressive stats hydration
+        async loadStats() {
+            try {
+                const res = await fetch('/api/databases/overview');
+                const databases = await res.json();
+                for (const db of databases) {
+                    this.hydrateRow(db);
+                }
+            } catch (e) {
+                console.error('Failed to load database stats:', e);
+            }
+        },
+
+        hydrateRow(db) {
+            const set = (id, html) => {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = html;
+            };
+
+            // Tables + MVs
+            let tablesHtml = db.tables;
+            if (db.materialized_views > 0) {
+                tablesHtml += ' <span class="text-gray-400">/ ' + db.materialized_views + ' mv</span>';
+            }
+            set('db-tables-' + db.name, tablesHtml);
+
+            // Rows
+            set('db-rows-' + db.name, this.fmtNum(db.rows));
+
+            // Size — show compressed with ratio tooltip
+            let sizeHtml = this.fmtSize(db.compressed_mb);
+            if (db.original_mb > 0 && db.compressed_mb > 0) {
+                const ratio = (db.original_mb / db.compressed_mb).toFixed(1);
+                sizeHtml = '<span title="' + this.fmtSize(db.original_mb) + ' original, ' + ratio + ':1 compression">' + sizeHtml + '</span>';
+            }
+            set('db-size-' + db.name, sizeHtml);
+
+            // Extents
+            let extHtml = String(db.extents);
+            if (db.fragmented_tables > 0) {
+                extHtml += ' <span class="text-amber-500" title="' + db.fragmented_tables + ' fragmented table(s)">⚠</span>';
+            }
+            set('db-extents-' + db.name, extHtml);
+
+            // Health badge
+            const badges = {
+                good:     '<span class="px-2 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-700">Good</span>',
+                warn:     '<span class="px-2 py-0.5 text-xs font-medium rounded-full bg-amber-100 text-amber-700" title="' + 
+                          (db.fragmented_tables || 0) + ' fragmented, ' + (db.orphaned_dirs || 0) + ' orphans">Needs compaction</span>',
+                critical: '<span class="px-2 py-0.5 text-xs font-medium rounded-full bg-red-100 text-red-700" title="' +
+                          (db.fragmented_tables || 0) + ' fragmented, ' + (db.orphaned_dirs || 0) + ' orphans">Fragmented</span>'
+            };
+            set('db-health-' + db.name, badges[db.health] || badges.good);
+        },
+
+        async deleteDatabase(name) {
+            if (!confirm('Delete database "' + name + '"? This cannot be undone.')) return;
+            try {
+                const res = await fetch('/api/databases/' + encodeURIComponent(name), { method: 'DELETE' });
+                const data = await res.json();
+                if (res.ok) {
+                    window.location.reload();
+                } else {
+                    alert('Failed to delete: ' + (data.error || 'Unknown error'));
+                }
+            } catch (e) {
+                alert('Failed to delete database: ' + e.message);
+            }
+        },
+
+        async startDefrag(name) {
+            try {
+                const statsRes = await fetch('/api/databases/' + encodeURIComponent(name) + '/defrag/stats');
+                const stats = await statsRes.json();
+                if (!stats.needs_compaction) {
+                    alert('Database "' + name + '" is already fully compacted (' + stats.total_extents + ' extents across ' + stats.total_tables + ' tables).');
+                    return;
+                }
+                let msg = 'Compact database "' + name + '"?\n\n';
+                if (stats.fragmented_tables > 0) {
+                    msg += stats.fragmented_tables + ' table(s) have multiple extents.\n';
+                }
+                if (stats.orphaned_dirs > 0) {
+                    msg += stats.orphaned_dirs.toLocaleString() + ' orphaned extent directories on disk';
+                    if (stats.disk_mb > 0) {
+                        msg += ' (' + stats.disk_mb.toFixed(0) + ' MB total)';
+                    }
+                    msg += '.\n';
+                }
+                msg += '\nThis will consolidate extents and clean orphaned files.\nData remains available during compaction.';
+                if (!confirm(msg)) {
+                    return;
+                }
+            } catch (e) {
+                if (!confirm('Compact database "' + name + '"? This consolidates fragmented extents.')) return;
+            }
+
+            this.defragActive = true;
+            this.defragDone = false;
+            this.defragDb = name;
+            this.defragLog = [];
+            this.defragIndex = 0;
+            this.defragTotal = 0;
+
+            const eventSource = new EventSource('/api/databases/' + encodeURIComponent(name) + '/defrag');
+
+            eventSource.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                this.defragLog.push(data);
+
+                if (data.total) this.defragTotal = data.total;
+                if (data.index) this.defragIndex = data.index;
+
+                if (data.phase === 'done' || (data.phase === 'error' && !data.table)) {
+                    this.defragDone = true;
+                    eventSource.close();
+                }
+
+                // Auto-scroll log
+                this.$nextTick(() => {
+                    const log = this.$el.querySelector('.max-h-80');
+                    if (log) log.scrollTop = log.scrollHeight;
+                });
+            };
+
+            eventSource.onerror = () => {
+                this.defragDone = true;
+                this.defragLog.push({
+                    phase: 'error',
+                    message: 'Connection lost. Check server logs.'
+                });
+                eventSource.close();
+            };
+        }
+    };
+}
+</script>

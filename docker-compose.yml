@@ -1,0 +1,49 @@
+# Kustainer UI — Full Stack
+#
+# Start with:  ACCEPT_EULA=Y docker compose up
+#
+# The ACCEPT_EULA variable is required by Microsoft's Kusto Emulator.
+# By setting it, you accept the Microsoft license terms:
+# https://aka.ms/KustoEmulatorEula
+#
+# Data is stored in ~/.kustainer/ by default. Override with:
+#   KUSTAINER_DATA=/path/to/data ACCEPT_EULA=Y docker compose up
+
+services:
+  kustainer:
+    image: mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest
+    environment:
+      ACCEPT_EULA: "${ACCEPT_EULA:?Set ACCEPT_EULA=Y to accept Microsoft license terms — see https://aka.ms/KustoEmulatorEula}"
+    ports:
+      - "${KUSTO_HOST_PORT:-9080}:8080"
+    volumes:
+      - ${KUSTAINER_DATA:-${HOME}/.kustainer}/data:/kusto/tmp/Kusto.Personal
+      - ${KUSTAINER_DATA:-${HOME}/.kustainer}/external:/data/external:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/v1/rest/mgmt -H 'Content-Type: application/json' -d '{\"csl\":\".show cluster\"}' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+
+  kustainer-ui:
+    build:
+      context: .
+      args:
+        VERSION: "0.9.0"
+    # Or use a published image:
+    # image: ghcr.io/laurierhodes/kustainer-ui:latest
+    ports:
+      - "${UI_HOST_PORT:-3000}:3000"
+    environment:
+      KUSTO_URL: http://kustainer:8080
+      STATE_DIR: /data/state
+      PORT: "3000"
+      ENV: production
+    volumes:
+      - ${KUSTAINER_DATA:-${HOME}/.kustainer}:/data/state
+    depends_on:
+      kustainer:
+        condition: service_healthy
+    restart: unless-stopped

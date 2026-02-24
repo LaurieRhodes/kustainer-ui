@@ -1,0 +1,98 @@
+
+.create-merge table AnomaliesRaw (records:dynamic)
+
+.create-or-alter table AnomaliesRaw ingestion json mapping 'AnomaliesRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table Anomalies(
+TenantId:string,
+Id:string,
+WorkspaceId:string,
+VendorName:string,
+TimeGenerated:datetime,
+AnomalyTemplateId:string,
+AnomalyTemplateName:string,
+AnomalyTemplateVersion:string,
+RuleId:string,
+RuleStatus:string,
+RuleName:string,
+RuleConfigVersion:string,
+Score:real,
+Description:string,
+StartTime:datetime,
+EndTime:datetime,
+ExtendedLinks:dynamic,
+Tactics:string,
+Techniques:string,
+UserName:string,
+UserPrincipalName:string,
+SourceIpAddress:string,
+SourceLocation:dynamic,
+SourceDevice:string,
+DestinationIpAddress:string,
+DestinationLocation:dynamic,
+DestinationDevice:string,
+ActivityInsights:dynamic,
+DeviceInsights:dynamic,
+UserInsights:dynamic,
+AnomalyReasons:dynamic,
+Entities:dynamic,
+ExtendedProperties:dynamic,
+AnomalyDetails:dynamic,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function AnomaliesExpand {
+AnomaliesRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+Id=tostring(events.Id),
+WorkspaceId=tostring(events.WorkspaceId),
+VendorName=tostring(events.VendorName),
+TimeGenerated=todatetime(events.TimeGenerated),
+AnomalyTemplateId=tostring(events.AnomalyTemplateId),
+AnomalyTemplateName=tostring(events.AnomalyTemplateName),
+AnomalyTemplateVersion=tostring(events.AnomalyTemplateVersion),
+RuleId=tostring(events.RuleId),
+RuleStatus=tostring(events.RuleStatus),
+RuleName=tostring(events.RuleName),
+RuleConfigVersion=tostring(events.RuleConfigVersion),
+Score=toreal(events.Score),
+Description=tostring(events.Description),
+StartTime=todatetime(events.StartTime),
+EndTime=todatetime(events.EndTime),
+ExtendedLinks=todynamic(events.ExtendedLinks),
+Tactics=tostring(events.Tactics),
+Techniques=tostring(events.Techniques),
+UserName=tostring(events.UserName),
+UserPrincipalName=tostring(events.UserPrincipalName),
+SourceIpAddress=tostring(events.SourceIpAddress),
+SourceLocation=todynamic(events.SourceLocation),
+SourceDevice=tostring(events.SourceDevice),
+DestinationIpAddress=tostring(events.DestinationIpAddress),
+DestinationLocation=todynamic(events.DestinationLocation),
+DestinationDevice=tostring(events.DestinationDevice),
+ActivityInsights=todynamic(events.ActivityInsights),
+DeviceInsights=todynamic(events.DeviceInsights),
+UserInsights=todynamic(events.UserInsights),
+AnomalyReasons=todynamic(events.AnomalyReasons),
+Entities=todynamic(events.Entities),
+ExtendedProperties=todynamic(events.ExtendedProperties),
+AnomalyDetails=todynamic(events.AnomalyDetails),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(events.['_TimeReceived'])}
+
+.alter table Anomalies policy update @'[{"Source": "AnomaliesRaw", "Query": "AnomaliesExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table Anomalies policy update @'[{"Source": "AnomaliesRaw", "Query": "AnomaliesExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

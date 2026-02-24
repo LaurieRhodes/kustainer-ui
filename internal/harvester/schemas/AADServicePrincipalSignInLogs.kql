@@ -1,0 +1,95 @@
+
+.create-merge table AADServicePrincipalSignInLogsRaw (records:dynamic)
+
+.create-or-alter table AADServicePrincipalSignInLogsRaw ingestion json mapping 'AADServicePrincipalSignInLogsRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table AADServicePrincipalSignInLogs(
+TenantId:string,
+SourceSystem:string,
+TimeGenerated:datetime,
+OperationName:string,
+OperationVersion:string,
+Category:string,
+ResultType:string,
+ResultSignature:string,
+ResultDescription:string,
+DurationMs:long,
+CorrelationId:string,
+ResourceGroup:string,
+Identity:string,
+Level:string,
+Location:string,
+AppId:string,
+AuthenticationContextClassReferences:string,
+AuthenticationProcessingDetails:string,
+ConditionalAccessPolicies:string,
+ConditionalAccessPoliciesV2:dynamic,
+ConditionalAccessStatus:string,
+FederatedCredentialId:string,
+Id:string,
+IPAddress:string,
+LocationDetails:string,
+ResourceDisplayName:string,
+ResourceIdentity:string,
+ResourceServicePrincipalId:string,
+ServicePrincipalCredentialKeyId:string,
+ServicePrincipalCredentialThumbprint:string,
+ServicePrincipalId:string,
+ServicePrincipalName:string,
+UniqueTokenIdentifier:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function AADServicePrincipalSignInLogsExpand {
+AADServicePrincipalSignInLogsRaw
+//| extend events = records
+| mv-expand events = records
+| extend ResultDescription = iff(events.resultType == "0","Success","Failure")
+| project
+TenantId=tostring(events.tenantId),
+SourceSystem=tostring(''),
+TimeGenerated=todatetime(events.['time']),
+OperationName=tostring(events.operationName),
+OperationVersion=tostring(events.operationVersion),
+Category=tostring(events.category),
+ResultType=tostring(events.resultType),
+ResultSignature=tostring(events.resultSignature),
+ResultDescription=tostring(ResultDescription),
+DurationMs=tolong(events.durationMs),
+CorrelationId=tostring(events.correlationId),
+ResourceGroup=tostring(events.resourceGroup),
+Identity=tostring(events.Identity),
+Level=tostring(events.Level),
+Location=tostring(events.properties.location.countryOrRegion),
+AppId=tostring(events.properties.appId),
+AuthenticationContextClassReferences=tostring(events.properties.authenticationContextClassReferences),
+AuthenticationProcessingDetails=tostring(events.properties.authenticationProcessingDetails),
+ConditionalAccessPolicies=tostring(events.properties.conditionalAccessPolicies),
+ConditionalAccessPoliciesV2=todynamic(events.properties.conditionalAccessPoliciesV2),
+ConditionalAccessStatus=tostring(events.properties.conditionalAccessStatus),
+FederatedCredentialId=tostring(events.properties.federatedCredentialId),
+Id=tostring(events.properties.id),
+IPAddress=tostring(events.properties.ipAddress),
+LocationDetails=tostring(events.properties.location),
+ResourceDisplayName=tostring(events.properties.resourceDisplayName),
+ResourceIdentity=tostring(events.properties.resourceId),
+ResourceServicePrincipalId=tostring(events.properties.resourceServicePrincipalId),
+ServicePrincipalCredentialKeyId=tostring(events.properties.servicePrincipalCredentialKeyId),
+ServicePrincipalCredentialThumbprint=tostring(events.properties.servicePrincipalCredentialThumbprint),
+ServicePrincipalId=tostring(events.properties.servicePrincipalId),
+ServicePrincipalName=tostring(events.properties.servicePrincipalName),
+UniqueTokenIdentifier=tostring(events.uniqueTokenIdentifier),
+Type=tostring(events.category),
+_ItemId=tostring(''),
+_ResourceId=tostring(events.resourceId),
+_SubscriptionId=tostring(''),
+_TimeReceived=todatetime(now())}
+
+.alter table AADServicePrincipalSignInLogs policy update @'[{"Source": "AADServicePrincipalSignInLogsRaw", "Query": "AADServicePrincipalSignInLogsExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table AADServicePrincipalSignInLogs policy update @'[{"Source": "AADServicePrincipalSignInLogsRaw", "Query": "AADServicePrincipalSignInLogsExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

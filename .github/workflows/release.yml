@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}/${{ matrix.arch }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        include:
+          - os: linux
+            arch: amd64
+            ext: ''
+            archive: tar.gz
+          - os: linux
+            arch: arm64
+            ext: ''
+            archive: tar.gz
+          - os: windows
+            arch: amd64
+            ext: '.exe'
+            archive: zip
+          - os: darwin
+            arch: amd64
+            ext: ''
+            archive: tar.gz
+          - os: darwin
+            arch: arm64
+            ext: ''
+            archive: tar.gz
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Run tests
+        run: go test ./...
+
+      - name: Build binary
+        env:
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: '0'
+        run: |
+          VERSION=${GITHUB_REF_NAME}
+          go build -ldflags="-s -w -X main.Version=${VERSION}" \
+            -o kustainer-ui${{ matrix.ext }} ./cmd/server
+
+      - name: Package release
+        run: |
+          VERSION=${GITHUB_REF_NAME}
+          BASENAME="kustainer-ui-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}"
+          mkdir -p "${BASENAME}"
+
+          # Single binary (web assets embedded via go:embed)
+          cp kustainer-ui${{ matrix.ext }} "${BASENAME}/"
+
+          # Supporting files
+          cp config.json.example "${BASENAME}/"
+          cp docker-compose.yml "${BASENAME}/"
+          cp LICENSE "${BASENAME}/"
+
+          # Linux/macOS: include setup script
+          if [ "${{ matrix.os }}" != "windows" ]; then
+            cp setup-kustainer.sh "${BASENAME}/"
+          fi
+
+          # Archive
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            zip -r "${BASENAME}.zip" "${BASENAME}/"
+          else
+            tar czf "${BASENAME}.tar.gz" "${BASENAME}/"
+          fi
+
+          echo "ASSET=${BASENAME}.${{ matrix.archive }}" >> $GITHUB_ENV
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}-${{ matrix.arch }}
+          path: ${{ env.ASSET }}
+
+  release:
+    name: Create Release
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts/
+
+      - name: Generate checksums
+        run: |
+          cd artifacts/
+          find . -type f \( -name '*.tar.gz' -o -name '*.zip' \) -exec mv {} . \;
+          sha256sum *.tar.gz *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/*.tar.gz
+            artifacts/*.zip
+            artifacts/SHA256SUMS.txt

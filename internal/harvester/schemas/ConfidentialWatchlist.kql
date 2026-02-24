@@ -1,0 +1,82 @@
+
+.create-merge table ConfidentialWatchlistRaw (records:dynamic)
+
+.create-or-alter table ConfidentialWatchlistRaw ingestion json mapping 'ConfidentialWatchlistRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table ConfidentialWatchlist(
+TenantId:string,
+TimeGenerated:datetime,
+AzureTenantId:string,
+WatchlistId:string,
+WatchlistItemId:string,
+WatchlistName:string,
+WatchlistAlias:string,
+Source:string,
+Provider:string,
+CreatedBy:dynamic,
+UpdatedBy:dynamic,
+CreatedTimeUTC:datetime,
+LastUpdatedTimeUTC:datetime,
+Notes:string,
+Tags:string,
+DefaultDuration:string,
+TimeToLive:datetime,
+WatchlistItem:dynamic,
+EntityMapping:dynamic,
+CorrelationId:string,
+SearchKey:string,
+WatchlistCategory:string,
+['_DTTimestamp']:datetime,
+['_DTItemId']:string,
+['_DTItemType']:string,
+['_DTItemStatus']:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function ConfidentialWatchlistExpand {
+ConfidentialWatchlistRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+AzureTenantId=tostring(events.AzureTenantId),
+WatchlistId=tostring(events.WatchlistId),
+WatchlistItemId=tostring(events.WatchlistItemId),
+WatchlistName=tostring(events.WatchlistName),
+WatchlistAlias=tostring(events.WatchlistAlias),
+Source=tostring(events.Source),
+Provider=tostring(events.Provider),
+CreatedBy=todynamic(events.CreatedBy),
+UpdatedBy=todynamic(events.UpdatedBy),
+CreatedTimeUTC=todatetime(events.CreatedTimeUTC),
+LastUpdatedTimeUTC=todatetime(events.LastUpdatedTimeUTC),
+Notes=tostring(events.Notes),
+Tags=tostring(events.Tags),
+DefaultDuration=tostring(events.DefaultDuration),
+TimeToLive=todatetime(events.TimeToLive),
+WatchlistItem=todynamic(events.WatchlistItem),
+EntityMapping=todynamic(events.EntityMapping),
+CorrelationId=tostring(events.CorrelationId),
+SearchKey=tostring(events.SearchKey),
+WatchlistCategory=tostring(events.WatchlistCategory),
+_DTTimestamp=todatetime(events.['_DTTimestamp']),
+_DTItemId=tostring(events.['_DTItemId']),
+_DTItemType=tostring(events.['_DTItemType']),
+_DTItemStatus=tostring(events.['_DTItemStatus']),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table ConfidentialWatchlist policy update @'[{"Source": "ConfidentialWatchlistRaw", "Query": "ConfidentialWatchlistExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table ConfidentialWatchlist policy update @'[{"Source": "ConfidentialWatchlistRaw", "Query": "ConfidentialWatchlistExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

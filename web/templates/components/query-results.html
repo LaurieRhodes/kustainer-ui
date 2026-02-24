@@ -1,0 +1,222 @@
+<!-- Query Results - Table content only (toolbar is in main page) -->
+
+{{if .TruncationWarning}}
+<div class="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-2 text-sm">
+    <strong>⚠ Results truncated:</strong> {{.TruncationWarning}}
+</div>
+{{end}}
+
+<!-- Visualization metadata (read by VisualizationManager from DOM) -->
+<div id="viz-metadata" class="hidden"
+     data-has-viz="{{if .HasVisualization}}true{{else}}false{{end}}"
+     data-has-graph="{{if .HasGraphResult}}true{{else}}false{{end}}"
+     {{if .HasVisualization}}data-viz-config='{{json .VizConfig}}'{{end}}
+     {{if .HasGraphResult}}data-graph-config='{{json .GraphConfig}}'{{end}}>
+</div>
+
+<!-- Table View -->
+<div id="results-table-view" class="w-full h-full" style="overflow: auto;">
+    {{if .Results.Tables}}
+        {{range $tableIdx, $table := .Results.Tables}}
+            {{if gt (len $table.Rows) 0}}
+            <table class="border-collapse" id="results-table-{{$tableIdx}}" style="min-width: 100%; table-layout: auto;">
+                <thead class="bg-gray-50" style="position: sticky; top: 0; z-index: 10;">
+                    <tr id="header-row-{{$tableIdx}}">
+                        {{range $colIdx, $column := $table.Columns}}
+                        <th class="sortable-header group px-4 py-2 text-left text-xs font-medium text-gray-700 border-b-2 border-gray-300 hover:bg-gray-100 whitespace-nowrap resizable-column"
+                            data-col-index="{{$colIdx}}"
+                            data-col-name="{{$column.Name}}"
+                            data-col-type="{{$column.DataType}}"
+                            data-table-index="{{$tableIdx}}"
+                            draggable="true"
+                            style="position: relative; min-width: 100px;">
+                            <div class="flex items-center justify-between">
+                                <span class="font-semibold">{{$column.Name}}</span>
+                                <div class="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button onclick="event.stopPropagation(); sortTable({{$tableIdx}}, {{$colIdx}}, 'asc')" 
+                                            class="hover:bg-gray-300 p-0.5 rounded"
+                                            title="Sort ascending">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path>
+                                        </svg>
+                                    </button>
+                                    <button onclick="event.stopPropagation(); sortTable({{$tableIdx}}, {{$colIdx}}, 'desc')" 
+                                            class="hover:bg-gray-300 p-0.5 rounded"
+                                            title="Sort descending">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="text-xs text-gray-500 font-normal mt-0.5">{{$column.DataType}}</div>
+                            <div class="column-resizer" style="position: absolute; right: 0; top: 0; width: 10px; height: 100%; cursor: col-resize; user-select: none; z-index: 30; background: transparent;" title="Drag to resize column"></div>
+                        </th>
+                        {{end}}
+                    </tr>
+                </thead>
+                <tbody class="bg-white" id="tbody-{{$tableIdx}}">
+                    {{range $rowIdx, $row := $table.Rows}}
+                    <tr class="hover:bg-blue-50 border-b border-gray-200">
+                        {{range $cellIdx, $cell := $row}}
+                        <td class="px-4 py-2 text-sm text-gray-900 whitespace-nowrap" data-col="{{$cellIdx}}" style="overflow: hidden; text-overflow: ellipsis;">{{$cell}}</td>
+                        {{end}}
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            {{end}}
+        {{end}}
+    {{else}}
+        <div class="flex items-center justify-center h-full text-sm text-gray-500">
+            No results returned
+        </div>
+    {{end}}
+</div>
+
+<!-- Stats View -->
+<div id="results-stats-view" class="h-full overflow-auto p-4 hidden">
+    <div class="bg-gray-50 p-4 rounded">
+        <h3 class="text-sm font-medium text-gray-700 mb-2">Query Information</h3>
+        <dl class="grid grid-cols-2 gap-2 text-sm">
+            <dt class="text-gray-600">Status:</dt>
+            <dd class="text-gray-900 font-medium">Completed</dd>
+            <dt class="text-gray-600">Tables:</dt>
+            <dd class="text-gray-900">{{len .Results.Tables}}</dd>
+            {{range $tableIdx, $table := .Results.Tables}}
+                <dt class="text-gray-600">Table {{$tableIdx}} rows:</dt>
+                <dd class="text-gray-900">{{len $table.Rows}}</dd>
+                <dt class="text-gray-600">Table {{$tableIdx}} columns:</dt>
+                <dd class="text-gray-900">{{len $table.Columns}}</dd>
+            {{end}}
+        </dl>
+    </div>
+</div>
+
+<!-- Visual View -->
+<div id="results-visual-view" class="h-full overflow-hidden hidden">
+    <div class="w-full h-full" style="position: relative; display: flex; flex-direction: column;">
+        <!-- Chart type picker toolbar -->
+        <div id="chart-picker-toolbar" class="flex items-center gap-1 px-3 py-1.5 border-b border-gray-200 bg-gray-50 flex-shrink-0">
+            <span class="text-xs text-gray-500 mr-1">Type:</span>
+            <button data-chart-type="columnchart" class="chart-type-btn px-2 py-1 text-xs rounded hover:bg-gray-200 border border-transparent" title="Column chart">
+                <svg class="w-4 h-4 inline-block" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="8" width="3" height="7" rx="0.5"/><rect x="6" y="4" width="3" height="11" rx="0.5"/><rect x="11" y="6" width="3" height="9" rx="0.5"/></svg>
+            </button>
+            <button data-chart-type="barchart" class="chart-type-btn px-2 py-1 text-xs rounded hover:bg-gray-200 border border-transparent" title="Bar chart">
+                <svg class="w-4 h-4 inline-block" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="9" height="3" rx="0.5"/><rect x="1" y="6" width="14" height="3" rx="0.5"/><rect x="1" y="11" width="7" height="3" rx="0.5"/></svg>
+            </button>
+            <button data-chart-type="linechart" class="chart-type-btn px-2 py-1 text-xs rounded hover:bg-gray-200 border border-transparent" title="Line chart">
+                <svg class="w-4 h-4 inline-block" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="1,12 5,6 9,9 15,3"/></svg>
+            </button>
+            <button data-chart-type="areachart" class="chart-type-btn px-2 py-1 text-xs rounded hover:bg-gray-200 border border-transparent" title="Area chart">
+                <svg class="w-4 h-4 inline-block" viewBox="0 0 16 16" fill="currentColor" opacity="0.3"><polygon points="1,14 1,12 5,6 9,9 15,3 15,14"/></svg>
+            </button>
+            <button data-chart-type="piechart" class="chart-type-btn px-2 py-1 text-xs rounded hover:bg-gray-200 border border-transparent" title="Pie chart">
+                <svg class="w-4 h-4 inline-block" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 110 14A7 7 0 018 1zm0 1v6h6a6 6 0 00-6-6z"/></svg>
+            </button>
+            <button data-chart-type="scatterchart" class="chart-type-btn px-2 py-1 text-xs rounded hover:bg-gray-200 border border-transparent" title="Scatter chart">
+                <svg class="w-4 h-4 inline-block" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="11" r="1.5"/><circle cx="6" cy="5" r="1.5"/><circle cx="10" cy="8" r="1.5"/><circle cx="13" cy="3" r="1.5"/></svg>
+            </button>
+            <button data-chart-type="timechart" class="chart-type-btn px-2 py-1 text-xs rounded hover:bg-gray-200 border border-transparent" title="Time chart">
+                <svg class="w-4 h-4 inline-block" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="1,13 4,8 7,10 10,4 13,6 15,2"/><line x1="1" y1="14" x2="15" y2="14" stroke-width="1"/></svg>
+            </button>
+            <div class="w-px h-4 bg-gray-300 mx-1"></div>
+            <button id="chart-export-png" class="px-2 py-1 text-xs text-gray-500 rounded hover:bg-gray-200 border border-transparent" title="Export as PNG">
+                <svg class="w-4 h-4 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </button>
+        </div>
+        <!-- Chart canvas -->
+        <div class="flex-1" style="position: relative; min-height: 0;">
+            <canvas id="visualization-chart" style="width: 100%; height: 100%;"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Graph View (D3 force-directed) -->
+<div id="results-graph-view" class="h-full overflow-hidden hidden">
+    {{if .HasGraphResult}}
+    <div class="w-full h-full" style="position: relative;">
+        <div id="graph-container" class="w-full h-full"></div>
+        <!-- Graph toolbar overlay -->
+        <div id="graph-toolbar" class="absolute top-2 right-2 flex items-center space-x-1 bg-white/90 border border-gray-200 rounded shadow-sm px-2 py-1" style="z-index: 10;">
+            <button id="graph-zoom-in" class="p-1 hover:bg-gray-100 rounded" title="Zoom in">
+                <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v12m6-6H6"/></svg>
+            </button>
+            <button id="graph-zoom-out" class="p-1 hover:bg-gray-100 rounded" title="Zoom out">
+                <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 12H6"/></svg>
+            </button>
+            <button id="graph-zoom-fit" class="p-1 hover:bg-gray-100 rounded" title="Fit to view">
+                <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5v-4m0 4h-4m4 0l-5-5"/></svg>
+            </button>
+            <div class="w-px h-4 bg-gray-300 mx-1"></div>
+            <button id="graph-toggle-labels" class="p-1 hover:bg-gray-100 rounded text-xs text-gray-600 font-medium" title="Toggle labels">
+                Aa
+            </button>
+            <div class="w-px h-4 bg-gray-300 mx-1"></div>
+            <button id="graph-export-png" class="p-1 hover:bg-gray-100 rounded" title="Export as PNG">
+                <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </button>
+        </div>
+        <!-- Node count badge -->
+        <div id="graph-stats" class="absolute bottom-2 left-2 text-xs text-gray-500 bg-white/90 border border-gray-200 rounded px-2 py-1"></div>
+    </div>
+    {{else}}
+    <div class="flex items-center justify-center h-full">
+        <div class="text-center text-gray-400">
+            <svg class="w-16 h-16 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+            </svg>
+            <p class="text-sm">Use "graph-to-table" in your query to see graph results</p>
+            <p class="text-xs text-gray-300 mt-2">Example: | make-graph src --> dst with nodes on id | graph-to-table edges</p>
+        </div>
+    </div>
+    {{end}}
+</div>
+
+<!-- Expose result data and visualization config to JavaScript -->
+<script>
+(function() {
+    // Build structured result data for VisualizationManager
+    var resultData = { tables: [] };
+    {{range $tableIdx, $table := .Results.Tables}}
+    resultData.tables.push({
+        columns: [
+            {{range $colIdx, $col := $table.Columns}}{{if $colIdx}},{{end}}
+            {name: {{json $col.Name}}, type: {{json $col.DataType}}, columnType: {{json $col.Type}}}
+            {{end}}
+        ],
+        rows: {{json $table.Rows}}
+    });
+    {{end}}
+    window._queryResultData = resultData;
+
+    // Visualization state
+    window._hasVisualization = {{if .HasVisualization}}true{{else}}false{{end}};
+    {{if .HasVisualization}}
+    try {
+        window._vizConfig = {{json .VizConfig}};
+    } catch(e) {
+        console.error('Failed to parse VizConfig:', e);
+        window._vizConfig = {};
+    }
+    {{else}}
+    window._vizConfig = null;
+    {{end}}
+
+    // Graph state
+    window._hasGraphResult = {{if .HasGraphResult}}true{{else}}false{{end}};
+    {{if .HasGraphResult}}
+    try {
+        window._graphConfig = {{json .GraphConfig}};
+    } catch(e) {
+        console.error('Failed to parse GraphConfig:', e);
+        window._graphConfig = null;
+    }
+    {{else}}
+    window._graphConfig = null;
+    {{end}}
+
+    // Signal that all result globals are ready (for HTMX timing)
+    document.dispatchEvent(new CustomEvent('resultDataReady'));
+})();
+</script>

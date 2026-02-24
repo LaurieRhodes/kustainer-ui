@@ -1,0 +1,661 @@
+<div class="flex h-full" x-data="{
+    rules: [],
+    loading: true,
+    selected: null,
+    editing: false,
+    form: { name: '', description: '', query: '', database: '', severity: 'Medium', mitre_tactics: '', mitre_techniques: '', folder: '' },
+    testForm: { name: '', setup_query: '', expected_rows: -1 },
+    testResults: null,
+    testing: false,
+
+    // Import state
+    showImport: false,
+    importLoading: false,
+    importConnections: [],
+    importSelectedConn: null,
+    importRules: [],
+    importSelected: {},
+    importingCount: 0,
+    importError: '',
+    importSuccess: '',
+
+    // Computed: rules grouped by folder
+    get folders() {
+        const groups = {};
+        for (const r of this.rules) {
+            const f = r.folder || 'Ungrouped';
+            if (!groups[f]) groups[f] = [];
+            groups[f].push(r);
+        }
+        // Sort folders alphabetically, but 'Imported' and 'Ungrouped' last
+        return Object.keys(groups).sort((a, b) => {
+            if (a === 'Ungrouped') return 1;
+            if (b === 'Ungrouped') return -1;
+            return a.localeCompare(b);
+        }).map(f => ({ name: f, rules: groups[f] }));
+    },
+
+    async loadRules() {
+        this.loading = true;
+        const r = await fetch('/api/detections/');
+        this.rules = await r.json();
+        this.loading = false;
+        if (this.selected) {
+            const found = this.rules.find(r => r.id === this.selected.id);
+            if (found) this.selected = found;
+        }
+    },
+    selectRule(rule) { this.selected = rule; this.editing = false; this.testResults = null; },
+    newRule() {
+        this.selected = null;
+        this.editing = true;
+        this.form = { name: '', description: '', query: '', database: '{{(index .Databases 0).Name}}', severity: 'Medium', mitre_tactics: '', mitre_techniques: '', folder: '' };
+        this.testForm = { name: '', setup_query: '', expected_rows: -1 };
+    },
+    editRule() {
+        if (!this.selected) return;
+        this.editing = true;
+        this.form = {
+            name: this.selected.name,
+            description: this.selected.description || '',
+            query: this.selected.query,
+            database: this.selected.database || '{{(index .Databases 0).Name}}',
+            severity: this.selected.severity || 'Medium',
+            mitre_tactics: (this.selected.mitre_tactics || []).join(', '),
+            mitre_techniques: (this.selected.mitre_techniques || []).join(', '),
+            folder: this.selected.folder || ''
+        };
+    },
+    async saveRule() {
+        const body = {
+            name: this.form.name,
+            description: this.form.description,
+            query: this.form.query,
+            database: this.form.database,
+            severity: this.form.severity,
+            mitre_tactics: this.form.mitre_tactics ? this.form.mitre_tactics.split(',').map(s => s.trim()).filter(Boolean) : [],
+            mitre_techniques: this.form.mitre_techniques ? this.form.mitre_techniques.split(',').map(s => s.trim()).filter(Boolean) : [],
+            folder: this.form.folder,
+            test_cases: this.selected ? this.selected.test_cases : []
+        };
+        let r;
+        if (this.selected && this.selected.id) {
+            r = await fetch('/api/detections/' + this.selected.id, {
+                method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+            });
+        } else {
+            r = await fetch('/api/detections/', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+            });
+        }
+        const saved = await r.json();
+        this.selected = saved;
+        this.editing = false;
+        this.loadRules();
+    },
+    async deleteRule() {
+        if (!this.selected || !confirm('Delete detection rule: ' + this.selected.name + '?')) return;
+        await fetch('/api/detections/' + this.selected.id, { method: 'DELETE' });
+        this.selected = null;
+        this.loadRules();
+    },
+    async addTestCase() {
+        if (!this.selected || !this.testForm.name) return;
+        const rule = JSON.parse(JSON.stringify(this.selected));
+        if (!rule.test_cases) rule.test_cases = [];
+        rule.test_cases.push({
+            id: 'tc_' + Date.now(),
+            name: this.testForm.name,
+            setup_query: this.testForm.setup_query,
+            expected_rows: parseInt(this.testForm.expected_rows),
+            status: 'untested'
+        });
+        await fetch('/api/detections/' + this.selected.id, {
+            method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(rule)
+        });
+        this.testForm = { name: '', setup_query: '', expected_rows: -1 };
+        this.loadRules();
+    },
+    async removeTestCase(tcId) {
+        if (!this.selected) return;
+        const rule = JSON.parse(JSON.stringify(this.selected));
+        rule.test_cases = (rule.test_cases || []).filter(tc => tc.id !== tcId);
+        await fetch('/api/detections/' + this.selected.id, {
+            method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(rule)
+        });
+        this.loadRules();
+    },
+    async runTests() {
+        if (!this.selected) return;
+        this.testing = true;
+        this.testResults = null;
+        try {
+            const r = await fetch('/api/detections/' + this.selected.id + '/test?database=' + (this.selected.database || ''), { method: 'POST' });
+            this.testResults = await r.json();
+            this.loadRules();
+        } catch(e) { alert('Test failed: ' + e.message); }
+        this.testing = false;
+    },
+    async exportSentinel() {
+        if (!this.selected) return;
+        const r = await fetch('/api/detections/' + this.selected.id + '/export-sentinel');
+        const data = await r.json();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = this.selected.name.replace(/\s+/g, '_') + '_sentinel.json';
+        a.click();
+    },
+    openInEditor() {
+        if (!this.selected) return;
+        window.location.href = '/query?query=' + encodeURIComponent(this.selected.query) + '&database=' + encodeURIComponent(this.selected.database || '');
+    },
+
+    // Import workflow
+    async openImport() {
+        this.showImport = true;
+        this.importError = '';
+        this.importSuccess = '';
+        this.importRules = [];
+        this.importSelected = {};
+        this.importSelectedConn = null;
+        this.importLoading = true;
+        try {
+            const r = await fetch('/api/connections/');
+            const conns = await r.json();
+            this.importConnections = (conns || []).filter(c => c.type === 'sentinel' && c.subscription_id);
+            if (this.importConnections.length === 0) {
+                this.importError = 'No Sentinel connections with ARM details configured. Add Subscription ID, Resource Group, and Workspace Name to a Sentinel connection in Data Sources first.';
+            }
+        } catch(e) {
+            this.importError = 'Failed to load connections: ' + e.message;
+        }
+        this.importLoading = false;
+    },
+
+    async loadSentinelRules(connId) {
+        this.importSelectedConn = connId;
+        this.importRules = [];
+        this.importSelected = {};
+        this.importError = '';
+        this.importSuccess = '';
+        this.importLoading = true;
+        try {
+            const r = await fetch('/api/detections/sentinel-rules/' + connId);
+            const data = await r.json();
+            if (!r.ok) {
+                if (r.status === 401) {
+                    this.importError = 'Management authorization required. Go to Data Sources and click Authorize Rule Import on this Sentinel connection first.';
+                } else {
+                    this.importError = data.error || 'Failed to fetch rules';
+                }
+            } else {
+                this.importRules = data.rules || [];
+                if (this.importRules.length === 0) {
+                    this.importError = 'No scheduled analytics rules found in this workspace.';
+                }
+            }
+        } catch(e) {
+            this.importError = 'Failed to fetch rules: ' + e.message;
+        }
+        this.importLoading = false;
+    },
+
+    toggleImportRule(ruleId) {
+        if (this.importSelected[ruleId]) {
+            delete this.importSelected[ruleId];
+        } else {
+            this.importSelected[ruleId] = true;
+        }
+    },
+
+    selectAllImport() {
+        if (this.importSelectAllChecked) {
+            this.importSelected = {};
+        } else {
+            for (const r of this.importRules) {
+                if (!r.already_imported) this.importSelected[r.id] = true;
+            }
+        }
+    },
+
+    get importSelectAllChecked() {
+        const importable = this.importRules.filter(r => !r.already_imported);
+        if (importable.length === 0) return false;
+        return importable.every(r => this.importSelected[r.id]);
+    },
+
+    get importSelectedCount() {
+        return Object.keys(this.importSelected).length;
+    },
+
+    async doImport() {
+        const ids = Object.keys(this.importSelected);
+        if (ids.length === 0) return;
+        this.importingCount = ids.length;
+        this.importError = '';
+        this.importSuccess = '';
+        try {
+            const r = await fetch('/api/detections/import-sentinel', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ connection_id: this.importSelectedConn, rule_ids: ids })
+            });
+            const data = await r.json();
+            if (!r.ok) throw new Error(data.error || 'Import failed');
+            this.importSuccess = `Imported ${data.imported} rule${data.imported !== 1 ? 's' : ''}` +
+                (data.skipped > 0 ? ` (${data.skipped} already imported)` : '');
+            if (data.errors && data.errors.length > 0) {
+                this.importError = `${data.errors.length} rule(s) failed: ${data.errors[0]}`;
+            }
+            this.importSelected = {};
+            // Refresh the sentinel rules list to update already_imported flags
+            await this.loadSentinelRules(this.importSelectedConn);
+            await this.loadRules();
+        } catch(e) {
+            this.importError = 'Import failed: ' + e.message;
+        }
+        this.importingCount = 0;
+    }
+}" x-init="loadRules()">
+
+    <!-- Left: Rule list -->
+    <div class="w-80 border-r border-gray-300 flex flex-col bg-white flex-shrink-0">
+        <div class="h-12 border-b border-gray-200 flex items-center justify-between px-4 flex-shrink-0">
+            <span class="font-semibold text-sm text-gray-700">Detection Rules</span>
+            <div class="flex space-x-1.5">
+                <button @click="openImport()" class="text-xs text-purple-700 bg-purple-50 px-2.5 py-1 rounded hover:bg-purple-100" title="Import from Sentinel">
+                    <svg class="w-3.5 h-3.5 inline -mt-0.5 mr-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    Import
+                </button>
+                <button @click="newRule()" class="text-xs bg-blue-600 text-white px-2.5 py-1 rounded hover:bg-blue-700">+ New</button>
+            </div>
+        </div>
+        <div class="flex-1 overflow-y-auto">
+            <div x-show="loading" class="text-center py-8 text-gray-400 text-sm">Loading...</div>
+            <div x-show="!loading && rules.length === 0" class="text-center py-8 text-gray-400 text-sm px-4">
+                <svg class="w-10 h-10 mx-auto mb-2 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                </svg>
+                <p>No detection rules yet</p>
+                <p class="text-xs mt-2">
+                    <button @click="openImport()" class="text-purple-600 hover:underline">Import from Sentinel</button>
+                    or
+                    <button @click="newRule()" class="text-blue-600 hover:underline">create a new rule</button>
+                </p>
+            </div>
+            <!-- Folder-grouped rule list -->
+            <template x-for="folder in folders" :key="folder.name">
+                <div>
+                    <div class="px-4 py-1.5 bg-gray-50 border-b border-gray-100 sticky top-0">
+                        <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide" x-text="folder.name"></span>
+                        <span class="text-xs text-gray-400 ml-1" x-text="'(' + folder.rules.length + ')'"></span>
+                    </div>
+                    <template x-for="rule in folder.rules" :key="rule.id">
+                        <div @click="selectRule(rule)"
+                             class="px-4 py-3 border-b border-gray-100 cursor-pointer hover:bg-blue-50 transition-colors"
+                             :class="selected && selected.id === rule.id ? 'bg-blue-50 border-l-2 border-l-blue-500' : ''">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-1.5 min-w-0">
+                                    <span class="text-sm font-medium text-gray-800 truncate" x-text="rule.name"></span>
+                                    <span x-show="rule.source === 'sentinel-import'" class="flex-shrink-0 text-[9px] px-1 py-0.5 bg-purple-100 text-purple-600 rounded font-medium">SIEM</span>
+                                </div>
+                                <span class="text-xs px-1.5 py-0.5 rounded flex-shrink-0"
+                                      :class="{
+                                          'bg-red-100 text-red-700': rule.severity === 'High',
+                                          'bg-yellow-100 text-yellow-700': rule.severity === 'Medium',
+                                          'bg-blue-100 text-blue-700': rule.severity === 'Low',
+                                          'bg-gray-100 text-gray-600': rule.severity === 'Informational'
+                                      }" x-text="rule.severity"></span>
+                            </div>
+                            <div x-show="rule.description" class="text-xs text-gray-500 mt-0.5 truncate" x-text="rule.description"></div>
+                            <div class="flex items-center mt-1 space-x-2">
+                                <template x-for="tc in (rule.test_cases || [])" :key="tc.id">
+                                    <span class="w-2 h-2 rounded-full"
+                                          :class="tc.status === 'pass' ? 'bg-green-500' : tc.status === 'fail' ? 'bg-red-500' : 'bg-gray-300'"
+                                          :title="tc.name + ': ' + tc.status"></span>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <!-- Right: Detail/Edit -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+        <!-- No selection -->
+        <div x-show="!selected && !editing" class="flex items-center justify-center h-full text-gray-400">
+            <div class="text-center">
+                <svg class="w-12 h-12 mx-auto mb-2 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                </svg>
+                <p class="text-sm">Select a rule or create a new one</p>
+            </div>
+        </div>
+
+        <!-- View mode -->
+        <template x-if="selected && !editing">
+            <div class="flex flex-col h-full overflow-y-auto">
+                <!-- Header -->
+                <div class="px-6 py-4 border-b border-gray-200 bg-white flex-shrink-0">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-lg font-semibold text-gray-900" x-text="selected.name"></h2>
+                        <div class="flex space-x-2">
+                            <button @click="openInEditor()" class="text-xs px-2.5 py-1 border border-gray-300 rounded hover:bg-gray-50">Open in Editor</button>
+                            <button @click="editRule()" class="text-xs px-2.5 py-1 border border-gray-300 rounded hover:bg-gray-50">Edit</button>
+                            <button @click="exportSentinel()" class="text-xs px-2.5 py-1 border border-gray-300 rounded hover:bg-gray-50">Export Sentinel</button>
+                            <button @click="deleteRule()" class="text-xs px-2.5 py-1 border border-red-300 text-red-600 rounded hover:bg-red-50">Delete</button>
+                        </div>
+                    </div>
+                    <p x-show="selected.description" class="text-sm text-gray-500 mt-1" x-text="selected.description"></p>
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <span class="text-xs px-2 py-0.5 bg-gray-100 rounded" x-text="'Severity: ' + (selected.severity || 'None')"></span>
+                        <span x-show="selected.database" class="text-xs px-2 py-0.5 bg-gray-100 rounded" x-text="'DB: ' + selected.database"></span>
+                        <span x-show="selected.source === 'sentinel-import'" class="text-xs px-2 py-0.5 bg-purple-100 text-purple-700 rounded" x-text="'From: ' + (selected.connection_name || 'Sentinel')"></span>
+                        <span x-show="selected.remote_enabled === true" class="text-xs px-2 py-0.5 bg-green-50 text-green-700 rounded">Enabled in Sentinel</span>
+                        <span x-show="selected.source === 'sentinel-import' && !selected.remote_enabled" class="text-xs px-2 py-0.5 bg-gray-100 text-gray-500 rounded">Disabled in Sentinel</span>
+                        <template x-for="t in (selected.mitre_tactics || [])" :key="t">
+                            <span class="text-xs px-2 py-0.5 bg-purple-100 text-purple-700 rounded" x-text="t"></span>
+                        </template>
+                        <template x-for="t in (selected.mitre_techniques || [])" :key="t">
+                            <span class="text-xs px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded" x-text="t"></span>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Deployment Spec (for imported rules) -->
+                <template x-if="selected.query_frequency || selected.entity_mappings?.length > 0">
+                    <div class="px-6 py-3 border-b border-gray-200 bg-gray-50" x-data="{ expanded: false }">
+                        <button @click="expanded = !expanded" class="flex items-center w-full text-left">
+                            <svg class="w-3 h-3 text-gray-500 mr-1.5 transition-transform" :class="expanded ? 'rotate-90' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                            </svg>
+                            <h3 class="text-xs font-semibold text-gray-500 uppercase">Deployment Spec</h3>
+                        </button>
+                        <div x-show="expanded" x-transition class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
+                            <template x-if="selected.query_frequency">
+                                <div class="flex justify-between"><span class="text-gray-500">Frequency</span><span class="font-mono" x-text="selected.query_frequency"></span></div>
+                            </template>
+                            <template x-if="selected.query_period">
+                                <div class="flex justify-between"><span class="text-gray-500">Lookback</span><span class="font-mono" x-text="selected.query_period"></span></div>
+                            </template>
+                            <template x-if="selected.trigger_operator">
+                                <div class="flex justify-between"><span class="text-gray-500">Trigger</span><span class="font-mono" x-text="selected.trigger_operator + ' ' + selected.trigger_threshold"></span></div>
+                            </template>
+                            <template x-if="selected.event_grouping">
+                                <div class="flex justify-between"><span class="text-gray-500">Grouping</span><span class="font-mono" x-text="selected.event_grouping"></span></div>
+                            </template>
+                            <template x-if="selected.suppression_enabled">
+                                <div class="flex justify-between"><span class="text-gray-500">Suppression</span><span class="font-mono" x-text="selected.suppression_duration"></span></div>
+                            </template>
+                            <template x-if="selected.entity_mappings?.length > 0">
+                                <div class="col-span-2 mt-1">
+                                    <span class="text-gray-500">Entity Mappings</span>
+                                    <div class="flex flex-wrap gap-1 mt-1">
+                                        <template x-for="em in selected.entity_mappings" :key="em.entity_type">
+                                            <span class="px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded text-[10px]"
+                                                  x-text="em.entity_type + ': ' + em.field_mappings.map(f => f.column_name).join(', ')"></span>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- Query -->
+                <div class="px-6 py-3 border-b border-gray-200">
+                    <h3 class="text-xs font-semibold text-gray-500 uppercase mb-2">Detection Query</h3>
+                    <pre class="text-sm font-mono bg-gray-50 rounded p-3 overflow-x-auto whitespace-pre-wrap text-gray-800" x-text="selected.query"></pre>
+                </div>
+
+                <!-- Test Cases -->
+                <div class="px-6 py-3 flex-1">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs font-semibold text-gray-500 uppercase">Test Cases</h3>
+                        <button @click="runTests()" :disabled="testing || !(selected.test_cases && selected.test_cases.length > 0)"
+                                class="text-xs bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 disabled:opacity-50 flex items-center space-x-1">
+                            <svg x-show="testing" class="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                            </svg>
+                            <span x-text="testing ? 'Running...' : 'Run Tests'"></span>
+                        </button>
+                    </div>
+
+                    <!-- Test results summary -->
+                    <div x-show="testResults" class="mb-3 text-sm px-3 py-2 rounded"
+                         :class="testResults && testResults.failed === 0 ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'">
+                        <span x-text="testResults ? testResults.passed + ' passed, ' + testResults.failed + ' failed' : ''"></span>
+                    </div>
+
+                    <!-- Test case list -->
+                    <div class="space-y-2">
+                        <template x-for="tc in (selected.test_cases || [])" :key="tc.id">
+                            <div class="border border-gray-200 rounded p-3">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center space-x-2">
+                                        <span class="w-3 h-3 rounded-full flex-shrink-0"
+                                              :class="tc.status === 'pass' ? 'bg-green-500' : tc.status === 'fail' ? 'bg-red-500' : 'bg-gray-300'"></span>
+                                        <span class="text-sm font-medium" x-text="tc.name"></span>
+                                    </div>
+                                    <button @click="removeTestCase(tc.id)" class="text-gray-400 hover:text-red-500 text-xs">Remove</button>
+                                </div>
+                                <div class="text-xs text-gray-500 mt-1">
+                                    <span x-text="'Expected: ' + (tc.expected_rows === -1 ? 'any rows > 0' : tc.expected_rows + ' rows')"></span>
+                                </div>
+                                <div x-show="tc.setup_query" class="text-xs font-mono text-gray-400 mt-1 truncate" x-text="'Setup: ' + (tc.setup_query || '').substring(0, 80)"></div>
+                                <div x-show="tc.last_result" class="text-xs mt-1"
+                                     :class="tc.status === 'pass' ? 'text-green-600' : 'text-red-600'"
+                                     x-text="tc.last_result"></div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- Add test case -->
+                    <div class="mt-4 border border-dashed border-gray-300 rounded p-3">
+                        <h4 class="text-xs font-semibold text-gray-500 mb-2">Add Test Case</h4>
+                        <div class="grid grid-cols-2 gap-2 mb-2">
+                            <input type="text" x-model="testForm.name" placeholder="Test name"
+                                   class="text-xs border border-gray-300 rounded px-2 py-1.5">
+                            <select x-model="testForm.expected_rows"
+                                    class="text-xs border border-gray-300 rounded px-2 py-1.5">
+                                <option value="-1">Expect: any rows > 0</option>
+                                <option value="0">Expect: 0 rows</option>
+                                <option value="1">Expect: 1 row</option>
+                                <option value="5">Expect: 5 rows</option>
+                                <option value="10">Expect: 10 rows</option>
+                            </select>
+                        </div>
+                        <textarea x-model="testForm.setup_query" placeholder="Setup query (optional, e.g. .ingest inline into table...)"
+                                  class="w-full text-xs font-mono border border-gray-300 rounded px-2 py-1.5 h-16 resize-none"></textarea>
+                        <button @click="addTestCase()" :disabled="!testForm.name"
+                                class="mt-2 text-xs bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700 disabled:opacity-50">Add Test</button>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- Edit mode -->
+        <template x-if="editing">
+            <div class="flex flex-col h-full overflow-y-auto">
+                <div class="px-6 py-4 border-b border-gray-200 bg-white flex-shrink-0">
+                    <h2 class="text-lg font-semibold text-gray-900" x-text="selected ? 'Edit Rule' : 'New Detection Rule'"></h2>
+                </div>
+                <div class="flex-1 px-6 py-4 space-y-3 overflow-y-auto">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Name *</label>
+                            <input type="text" x-model="form.name" class="w-full text-sm border border-gray-300 rounded px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Severity</label>
+                            <select x-model="form.severity" class="w-full text-sm border border-gray-300 rounded px-3 py-2">
+                                <option>Informational</option><option>Low</option><option>Medium</option><option>High</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Description</label>
+                        <input type="text" x-model="form.description" class="w-full text-sm border border-gray-300 rounded px-3 py-2">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Database</label>
+                            <select x-model="form.database" class="w-full text-sm border border-gray-300 rounded px-3 py-2">
+                                {{range .Databases}}<option value="{{.Name}}">{{.Name}}</option>{{end}}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Folder</label>
+                            <input type="text" x-model="form.folder" placeholder="e.g. Identity, Network"
+                                   class="w-full text-sm border border-gray-300 rounded px-3 py-2">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">MITRE Tactics (comma-separated)</label>
+                            <input type="text" x-model="form.mitre_tactics" placeholder="e.g. InitialAccess, LateralMovement"
+                                   class="w-full text-sm border border-gray-300 rounded px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">MITRE Techniques (comma-separated)</label>
+                            <input type="text" x-model="form.mitre_techniques" placeholder="e.g. T1078, T1110.003"
+                                   class="w-full text-sm border border-gray-300 rounded px-3 py-2">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Detection Query *</label>
+                        <textarea x-model="form.query" rows="10"
+                                  class="w-full text-sm font-mono border border-gray-300 rounded px-3 py-2 resize-none"></textarea>
+                    </div>
+                </div>
+                <div class="px-6 py-3 border-t border-gray-200 flex justify-end space-x-2 flex-shrink-0">
+                    <button @click="editing = false; if (!selected) selected = null;"
+                            class="px-4 py-2 text-sm border border-gray-300 rounded hover:bg-gray-50">Cancel</button>
+                    <button @click="saveRule()" :disabled="!form.name || !form.query"
+                            class="px-4 py-2 text-sm text-white bg-blue-600 rounded hover:bg-blue-700 disabled:opacity-50">Save</button>
+                </div>
+            </div>
+        </template>
+    </div>
+
+    <!-- Import from Sentinel Dialog (overlay) -->
+    <template x-if="showImport">
+        <div class="absolute inset-0 bg-white z-50 flex flex-col">
+            <!-- Header -->
+            <div class="h-12 border-b border-gray-200 flex items-center justify-between px-6 flex-shrink-0">
+                <div class="flex items-center space-x-3">
+                    <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    <h2 class="text-sm font-semibold text-gray-800">Import from Sentinel</h2>
+                </div>
+                <button @click="showImport = false" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Connection picker -->
+            <div class="px-6 py-3 border-b border-gray-200 bg-gray-50 flex-shrink-0">
+                <label class="text-xs font-medium text-gray-700">Sentinel Connection</label>
+                <div class="flex items-center space-x-3 mt-1.5">
+                    <template x-for="conn in importConnections" :key="conn.id">
+                        <button @click="loadSentinelRules(conn.id)"
+                                class="text-xs px-3 py-1.5 rounded border transition-colors"
+                                :class="importSelectedConn === conn.id
+                                    ? 'bg-purple-600 text-white border-purple-600'
+                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'">
+                            <span x-text="conn.name"></span>
+                            <template x-if="conn.has_mgmt_token">
+                                <span class="ml-1 w-1.5 h-1.5 bg-green-400 rounded-full inline-block"></span>
+                            </template>
+                        </button>
+                    </template>
+                    <span x-show="importConnections.length === 0 && !importLoading" class="text-xs text-gray-400">
+                        No Sentinel connections with ARM details found
+                    </span>
+                </div>
+            </div>
+
+            <!-- Error / Success messages -->
+            <div x-show="importError" class="mx-6 mt-3 px-3 py-2 bg-red-50 text-red-700 text-xs rounded border border-red-200" x-text="importError"></div>
+            <div x-show="importSuccess" class="mx-6 mt-3 px-3 py-2 bg-green-50 text-green-700 text-xs rounded border border-green-200" x-text="importSuccess"></div>
+
+            <!-- Loading -->
+            <div x-show="importLoading" class="flex items-center justify-center py-12">
+                <svg class="animate-spin h-6 w-6 text-purple-600" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="ml-2 text-sm text-gray-500">Loading rules...</span>
+            </div>
+
+            <!-- Rule list -->
+            <div x-show="!importLoading && importRules.length > 0" class="flex-1 overflow-y-auto">
+                <!-- Select all + action bar -->
+                <div class="px-6 py-2 border-b border-gray-200 bg-white sticky top-0 flex items-center justify-between">
+                    <label class="flex items-center space-x-2 cursor-pointer">
+                        <input type="checkbox" :checked="importSelectAllChecked" @click="selectAllImport()"
+                               class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                        <span class="text-xs text-gray-600" x-text="importRules.length + ' rules (' + importRules.filter(r => r.already_imported).length + ' already imported)'"></span>
+                    </label>
+                    <button @click="doImport()" :disabled="importSelectedCount === 0 || importingCount > 0"
+                            class="text-xs px-4 py-1.5 bg-purple-600 text-white rounded hover:bg-purple-700 disabled:opacity-50 flex items-center space-x-1.5">
+                        <template x-if="importingCount > 0">
+                            <svg class="animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                            </svg>
+                        </template>
+                        <span x-text="importingCount > 0 ? 'Importing...' : 'Import ' + importSelectedCount + ' Selected'"></span>
+                    </button>
+                </div>
+
+                <!-- Individual rules -->
+                <template x-for="rule in importRules" :key="rule.id">
+                    <div class="px-6 py-3 border-b border-gray-100 flex items-start space-x-3"
+                         :class="rule.already_imported ? 'opacity-50' : 'hover:bg-purple-50'">
+                        <input type="checkbox" :checked="importSelected[rule.id]"
+                               :disabled="rule.already_imported"
+                               @click="toggleImportRule(rule.id)"
+                               class="mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500 disabled:opacity-50">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center space-x-2">
+                                <span class="text-sm font-medium text-gray-800 truncate" x-text="rule.display_name"></span>
+                                <span class="text-xs px-1.5 py-0.5 rounded flex-shrink-0"
+                                      :class="{
+                                          'bg-red-100 text-red-700': rule.severity === 'High',
+                                          'bg-yellow-100 text-yellow-700': rule.severity === 'Medium',
+                                          'bg-blue-100 text-blue-700': rule.severity === 'Low',
+                                          'bg-gray-100 text-gray-600': rule.severity === 'Informational'
+                                      }" x-text="rule.severity"></span>
+                                <span x-show="rule.enabled" class="text-[9px] px-1 py-0.5 bg-green-100 text-green-600 rounded font-medium">ENABLED</span>
+                                <span x-show="!rule.enabled" class="text-[9px] px-1 py-0.5 bg-gray-100 text-gray-500 rounded font-medium">DISABLED</span>
+                                <span x-show="rule.already_imported" class="text-[9px] px-1 py-0.5 bg-purple-100 text-purple-600 rounded font-medium">IMPORTED</span>
+                            </div>
+                            <p x-show="rule.description" class="text-xs text-gray-500 mt-0.5 truncate" x-text="rule.description"></p>
+                            <div class="flex flex-wrap gap-1 mt-1">
+                                <template x-for="t in (rule.tactics || [])" :key="t">
+                                    <span class="text-[10px] px-1.5 py-0.5 bg-purple-50 text-purple-600 rounded" x-text="t"></span>
+                                </template>
+                            </div>
+                            <p class="text-xs font-mono text-gray-400 mt-1 truncate" x-text="rule.query_preview"></p>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- No rules (after loading with a connection selected) -->
+            <div x-show="!importLoading && importSelectedConn && importRules.length === 0 && !importError" class="flex-1 flex items-center justify-center text-gray-400 text-sm">
+                No scheduled analytics rules found in this workspace.
+            </div>
+        </div>
+    </template>
+</div>

@@ -1,0 +1,80 @@
+
+.create-merge table IdentityDirectoryEventsRaw (records:dynamic)
+
+.create-or-alter table IdentityDirectoryEventsRaw ingestion json mapping 'IdentityDirectoryEventsRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table IdentityDirectoryEvents(
+TenantId:string,
+TimeGenerated:datetime,
+Timestamp:datetime,
+ActionType:string,
+Application:string,
+Protocol:string,
+AccountName:string,
+AccountDomain:string,
+AccountUpn:string,
+AccountSid:string,
+AccountObjectId:string,
+AccountDisplayName:string,
+DeviceName:string,
+IPAddress:string,
+Port:string,
+DestinationDeviceName:string,
+DestinationIPAddress:string,
+DestinationPort:string,
+TargetDeviceName:string,
+TargetAccountUpn:string,
+TargetAccountDisplayName:string,
+Location:string,
+ISP:string,
+ReportId:string,
+AdditionalFields:dynamic,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function IdentityDirectoryEventsExpand {
+IdentityDirectoryEventsRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+TimeGenerated=todatetime(events.TimeGenerated),
+Timestamp=todatetime(events.Timestamp),
+ActionType=tostring(events.ActionType),
+Application=tostring(events.Application),
+Protocol=tostring(events.Protocol),
+AccountName=tostring(events.AccountName),
+AccountDomain=tostring(events.AccountDomain),
+AccountUpn=tostring(events.AccountUpn),
+AccountSid=tostring(events.AccountSid),
+AccountObjectId=tostring(events.AccountObjectId),
+AccountDisplayName=tostring(events.AccountDisplayName),
+DeviceName=tostring(events.DeviceName),
+IPAddress=tostring(events.IPAddress),
+Port=tostring(events.Port),
+DestinationDeviceName=tostring(events.DestinationDeviceName),
+DestinationIPAddress=tostring(events.DestinationIPAddress),
+DestinationPort=tostring(events.DestinationPort),
+TargetDeviceName=tostring(events.TargetDeviceName),
+TargetAccountUpn=tostring(events.TargetAccountUpn),
+TargetAccountDisplayName=tostring(events.TargetAccountDisplayName),
+Location=tostring(events.Location),
+ISP=tostring(events.ISP),
+ReportId=tostring(events.ReportId),
+AdditionalFields=todynamic(events.AdditionalFields),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table IdentityDirectoryEvents policy update @'[{"Source": "IdentityDirectoryEventsRaw", "Query": "IdentityDirectoryEventsExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table IdentityDirectoryEvents policy update @'[{"Source": "IdentityDirectoryEventsRaw", "Query": "IdentityDirectoryEventsExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

@@ -1,0 +1,38 @@
+
+.create-merge table AWSCloudWatchRaw (records:dynamic)
+
+.create-or-alter table AWSCloudWatchRaw ingestion json mapping 'AWSCloudWatchRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table AWSCloudWatch(
+TenantId:string,
+ExtractedTime:datetime,
+TimeGenerated:datetime,
+Message:string,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function AWSCloudWatchExpand {
+AWSCloudWatchRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+ExtractedTime=todatetime(events.ExtractedTime),
+TimeGenerated=todatetime(events.TimeGenerated),
+Message=tostring(events.Message),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table AWSCloudWatch policy update @'[{"Source": "AWSCloudWatchRaw", "Query": "AWSCloudWatchExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table AWSCloudWatch policy update @'[{"Source": "AWSCloudWatchRaw", "Query": "AWSCloudWatchExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+

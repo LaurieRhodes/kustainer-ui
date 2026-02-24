@@ -1,0 +1,522 @@
+<!-- Reports Dashboard -->
+<div class="flex flex-col h-full bg-gray-50" x-data="reportsApp()">
+
+    <!-- Header bar -->
+    <div class="h-11 bg-white border-b border-gray-200 flex items-center px-5 shrink-0">
+        <h2 class="text-sm font-semibold text-gray-800">Reports</h2>
+        <span class="ml-2 text-[10px] text-gray-400" x-show="lastRefresh" x-text="'Updated ' + formatAgo(lastRefresh)"></span>
+        <div class="flex-1"></div>
+        <div class="relative mr-3">
+            <input type="text" x-model="search" placeholder="Search reports..."
+                   class="text-xs border border-gray-300 rounded px-3 py-1.5 w-48 focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-blue-400 bg-gray-50">
+        </div>
+        <button @click="runAll()" :disabled="runAllLoading"
+                class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700 disabled:opacity-50 transition-colors">
+            <svg x-show="!runAllLoading" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <svg x-show="runAllLoading" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+            <span x-text="runAllLoading ? 'Running...' : 'Run All'"></span>
+        </button>
+    </div>
+
+    <!-- Main layout -->
+    <div class="flex-1 flex overflow-hidden">
+
+        <!-- Category sidebar -->
+        <nav class="w-48 bg-white border-r border-gray-200 py-3 shrink-0 overflow-y-auto">
+            <button @click="activeCategory = null"
+                    :class="!activeCategory ? 'bg-blue-50 text-blue-700 border-r-2 border-blue-500' : 'text-gray-600 hover:bg-gray-50'"
+                    class="w-full flex items-center justify-between px-4 py-2 text-xs font-medium transition-colors">
+                <span>All Reports</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500" x-text="reportReports.length"></span>
+            </button>
+            <div class="mt-1 border-t border-gray-100 pt-1">
+                <template x-for="cat in categories" :key="cat.key">
+                    <button @click="activeCategory = cat.key"
+                            :class="activeCategory === cat.key ? 'bg-blue-50 text-blue-700 border-r-2 border-blue-500' : 'text-gray-600 hover:bg-gray-50'"
+                            class="w-full flex items-center justify-between px-4 py-2 text-xs transition-colors">
+                        <span class="flex items-center gap-1.5">
+                            <span x-text="cat.icon"></span>
+                            <span x-text="cat.label" class="font-medium"></span>
+                        </span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded-full"
+                              :class="catFindingCount(cat.key) > 0 ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-400'"
+                              x-text="catFindingCount(cat.key)"></span>
+                    </button>
+                </template>
+            </div>
+        </nav>
+
+        <!-- Content area -->
+        <div class="flex-1 overflow-y-auto p-5">
+
+            <!-- Error bar -->
+            <div x-show="globalError" class="mb-4 px-4 py-2 bg-red-50 border border-red-200 rounded text-xs text-red-700" x-text="globalError"></div>
+
+            <!-- Category sections -->
+            <template x-for="cat in visibleCategories" :key="cat.key">
+                <div class="mb-6">
+                    <!-- Category header -->
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="text-base" x-text="cat.icon"></span>
+                        <h3 class="text-sm font-semibold text-gray-700" x-text="cat.label"></h3>
+                        <div class="flex-1 border-t border-gray-200 ml-2"></div>
+                    </div>
+
+                    <!-- Report cards -->
+                    <div class="space-y-2">
+                        <template x-for="report in catReports(cat.key)" :key="report.id">
+                            <div class="bg-white rounded-lg border transition-all"
+                                 :class="expanded === report.id ? 'border-blue-300 shadow-sm' : 'border-gray-200 hover:border-gray-300'">
+
+                                <!-- Card summary row -->
+                                <button @click="toggleExpand(report)" class="w-full flex items-center px-4 py-3 text-left group">
+                                    <!-- Severity dot -->
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0 mr-3"
+                                          :class="sevDot(report.severity)"></span>
+
+                                    <!-- Name + description -->
+                                    <div class="flex-1 min-w-0 mr-4">
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs font-semibold text-gray-800" x-text="report.name"></span>
+                                            <span x-show="report.is_builtin" class="text-[9px] px-1 py-0.5 bg-gray-100 text-gray-500 rounded">Built-in</span>
+                                        </div>
+                                        <p class="text-[10px] text-gray-500 mt-0.5 truncate" x-text="report.description"></p>
+                                    </div>
+
+                                    <!-- Finding count + trend -->
+                                    <div class="flex items-center gap-3 shrink-0">
+                                        <template x-if="report.last_run_at">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-sm font-bold tabular-nums"
+                                                      :class="report.last_count > 0 ? sevText(report.severity) : 'text-gray-400'"
+                                                      x-text="report.last_count"></span>
+                                                <!-- Trend arrow -->
+                                                <template x-if="report.previous_count !== undefined && report.previous_count !== null && report.last_run_at">
+                                                    <span class="text-[10px] font-medium"
+                                                          :class="trendClass(report)"
+                                                          x-text="trendLabel(report)"></span>
+                                                </template>
+                                            </div>
+                                        </template>
+                                        <template x-if="!report.last_run_at">
+                                            <span class="text-[10px] text-gray-400 italic">Not run</span>
+                                        </template>
+
+                                        <!-- Loading indicator for this report -->
+                                        <svg x-show="reportLoading[report.id]" class="w-3.5 h-3.5 animate-spin text-blue-500" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                                        </svg>
+
+                                        <!-- Chevron -->
+                                        <svg class="w-4 h-4 text-gray-400 transition-transform"
+                                             :class="expanded === report.id ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </div>
+                                </button>
+
+                                <!-- Expanded detail -->
+                                <div x-show="expanded === report.id" x-cloak>
+                                    <div class="border-t border-gray-100">
+                                        <!-- Action bar -->
+                                        <div class="flex items-center justify-between px-4 py-2 bg-gray-50">
+                                            <div class="flex items-center gap-3 text-[10px] text-gray-500">
+                                                <span x-show="report.last_run_at" x-text="'Run: ' + formatAgo(report.last_run_at)"></span>
+                                                <span x-show="expandedRows.length" x-text="expandedRows.length + ' findings'"></span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <button @click="runSingle(report)" :disabled="reportLoading[report.id]"
+                                                        class="px-2.5 py-1 text-[10px] font-medium text-blue-600 bg-white border border-blue-200 rounded hover:bg-blue-50 disabled:opacity-50">
+                                                    <span x-text="reportLoading[report.id] ? 'Running...' : (expandedRows.length ? 'Refresh' : 'Run')"></span>
+                                                </button>
+                                                <button x-show="expandedRows.length > 0" @click="exportCsv(report)"
+                                                        class="px-2.5 py-1 text-[10px] font-medium text-gray-600 bg-white border border-gray-200 rounded hover:bg-gray-50">
+                                                    Export CSV
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <!-- Results table -->
+                                        <div x-show="expandedRows.length > 0" class="overflow-x-auto max-h-96 overflow-y-auto">
+                                            <table class="w-full text-xs">
+                                                <thead class="bg-gray-100 sticky top-0 z-[5]">
+                                                    <tr>
+                                                        <template x-for="col in expandedCols" :key="col">
+                                                            <th class="px-3 py-1.5 text-left font-semibold text-gray-600 border-b border-gray-200 whitespace-nowrap cursor-pointer select-none hover:bg-gray-200"
+                                                                @click="toggleSort(col)" x-text="col">
+                                                            </th>
+                                                        </template>
+                                                        <th class="px-3 py-1.5 w-8 border-b border-gray-200"></th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <template x-for="(row, idx) in sortedExpandedRows" :key="idx">
+                                                        <tr class="border-b border-gray-50 hover:bg-blue-50/40 group">
+                                                            <template x-for="col in expandedCols" :key="col">
+                                                                <td class="px-3 py-1.5 text-gray-700 max-w-[240px] truncate" :title="cellStr(row, col)" x-text="cellStr(row, col)"></td>
+                                                            </template>
+                                                            <td class="px-2 py-1.5">
+                                                                <a :href="investigateUrl(row)" target="_blank" title="Investigate in Security Graph"
+                                                                   class="text-blue-500 hover:text-blue-700 opacity-0 group-hover:opacity-100"
+                                                                   :class="investigateUrl(row) ? '' : 'hidden'">
+                                                                    <svg class="w-3.5 h-3.5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                                                </a>
+                                                            </td>
+                                                        </tr>
+                                                    </template>
+                                                </tbody>
+                                            </table>
+                                        </div>
+
+                                        <!-- No results / not run -->
+                                        <div x-show="expandedRows.length === 0 && !reportLoading[report.id]" class="px-4 py-6 text-center text-xs text-gray-400">
+                                            <template x-if="expandedError">
+                                                <p class="text-red-500" x-text="expandedError"></p>
+                                            </template>
+                                            <template x-if="!expandedError && report.last_count === 0 && report.last_run_at">
+                                                <p class="text-green-600 font-medium">No findings — all clear</p>
+                                            </template>
+                                            <template x-if="!expandedError && !report.last_run_at">
+                                                <p>Click <strong>Run</strong> to execute this report</p>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </template>
+
+            <!-- Empty search state -->
+            <div x-show="search && visibleCategories.length === 0" class="text-center py-12 text-gray-400 text-sm">
+                No reports matching "<span x-text="search"></span>"
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function reportsApp() {
+    return {
+        reports: [],
+        search: '',
+        activeCategory: null,
+        expanded: null,
+        expandedCols: [],
+        expandedRows: [],
+        expandedError: '',
+        sortCol: null,
+        sortDir: 'asc',
+        reportLoading: {},
+        runAllLoading: false,
+        globalError: '',
+        lastRefresh: null,
+        connectionId: '',
+        database: 'AzureInventory',
+
+        categories: [
+            { key: 'privileged-access', icon: '🔑', label: 'Privileged Access' },
+            { key: 'identity-hygiene', icon: '🧹', label: 'Identity Hygiene' },
+            { key: 'policy-coverage',  icon: '🛡️', label: 'Policy Coverage' },
+            { key: 'network-exposure', icon: '🌐', label: 'Network Exposure' },
+        ],
+
+        async init() {
+            await this.detectConnection();
+            await this.loadReports();
+        },
+
+        async detectConnection() {
+            try {
+                const resp = await fetch('/api/harvester/configs');
+                if (resp.ok) {
+                    const configs = await resp.json();
+                    if (configs && configs.length > 0) {
+                        if (configs[0].target_connection_id) this.connectionId = configs[0].target_connection_id;
+                        if (configs[0].database) this.database = configs[0].database;
+                    }
+                }
+            } catch {}
+        },
+
+        async loadReports() {
+            try {
+                const resp = await fetch('/api/reports');
+                if (resp.ok) {
+                    const all = (await resp.json()) || [];
+                    // Only show insight reports (executable inline)
+                    this.reports = all.filter(r => r.query_type === 'insight' || r.is_builtin);
+                }
+            } catch (e) {
+                this.globalError = 'Failed to load reports: ' + e.message;
+            }
+        },
+
+        // Reports visible in the current category and search filter
+        get reportReports() {
+            let list = this.reports;
+            if (this.search) {
+                const s = this.search.toLowerCase();
+                list = list.filter(r =>
+                    (r.name || '').toLowerCase().includes(s) ||
+                    (r.description || '').toLowerCase().includes(s)
+                );
+            }
+            return list;
+        },
+
+        catReports(catKey) {
+            return this.reportReports.filter(r => r.category === catKey).sort((a, b) => {
+                const sevOrder = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+                return (sevOrder[a.severity] ?? 5) - (sevOrder[b.severity] ?? 5);
+            });
+        },
+
+        catFindingCount(catKey) {
+            return this.reports
+                .filter(r => r.category === catKey && r.last_count > 0)
+                .reduce((sum, r) => sum + r.last_count, 0);
+        },
+
+        get visibleCategories() {
+            if (this.activeCategory) {
+                const cat = this.categories.find(c => c.key === this.activeCategory);
+                return cat && this.catReports(cat.key).length > 0 ? [cat] : [];
+            }
+            return this.categories.filter(c => this.catReports(c.key).length > 0);
+        },
+
+        // Severity styling
+        sevDot(sev) {
+            return {
+                'critical': 'bg-red-500',
+                'high': 'bg-orange-500',
+                'medium': 'bg-yellow-500',
+                'low': 'bg-blue-400',
+                'info': 'bg-gray-400',
+            }[sev] || 'bg-gray-300';
+        },
+
+        sevText(sev) {
+            return {
+                'critical': 'text-red-600',
+                'high': 'text-orange-600',
+                'medium': 'text-yellow-600',
+                'low': 'text-blue-600',
+                'info': 'text-gray-600',
+            }[sev] || 'text-gray-600';
+        },
+
+        // Trend helpers
+        trendClass(r) {
+            const delta = r.last_count - (r.previous_count || 0);
+            if (delta > 0) return 'text-red-500';
+            if (delta < 0) return 'text-green-500';
+            return 'text-gray-400';
+        },
+
+        trendLabel(r) {
+            const delta = r.last_count - (r.previous_count || 0);
+            if (delta > 0) return '\u25B2 +' + delta;
+            if (delta < 0) return '\u25BC ' + delta;
+            return '\u2501';
+        },
+
+        // Expand / collapse
+        async toggleExpand(report) {
+            if (this.expanded === report.id) {
+                this.expanded = null;
+                this.expandedRows = [];
+                this.expandedCols = [];
+                this.expandedError = '';
+                return;
+            }
+            this.expanded = report.id;
+            this.expandedRows = [];
+            this.expandedCols = [];
+            this.expandedError = '';
+            this.sortCol = null;
+
+            // If already has results from a recent run, show placeholder while loading
+            if (report.last_run_at) {
+                await this.runSingle(report);
+            }
+        },
+
+        // Execute a single report
+        async runSingle(report) {
+            this.reportLoading = { ...this.reportLoading, [report.id]: true };
+            this.expandedError = '';
+            try {
+                const query = typeof report.query === 'string' ? JSON.parse(report.query) : report.query;
+                const kql = query.fn;
+                if (!kql) throw new Error('No KQL function defined');
+
+                const payload = { query: kql, database: this.database };
+                if (this.connectionId) payload.connection_id = this.connectionId;
+
+                const resp = await fetch('/api/query', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+
+                if (!resp.ok) {
+                    const errText = await resp.text();
+                    throw new Error(errText);
+                }
+
+                const result = await resp.json();
+                if (result.Tables && result.Tables.length > 0) {
+                    const t = result.Tables[0];
+                    const colNames = (t.Columns || []).map(c => c.ColumnName);
+                    const rows = (t.Rows || []).map(r => {
+                        const obj = {};
+                        for (let i = 0; i < colNames.length; i++) obj[colNames[i]] = r[i];
+                        return obj;
+                    });
+
+                    if (this.expanded === report.id) {
+                        this.expandedCols = colNames;
+                        this.expandedRows = rows;
+                    }
+
+                    // Update run stats
+                    await fetch('/api/reports/' + report.id + '/run-stats', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ count: rows.length }),
+                    });
+                    await this.loadReports();
+                }
+            } catch (e) {
+                if (this.expanded === report.id) {
+                    this.expandedError = e.message || String(e);
+                }
+            } finally {
+                this.reportLoading = { ...this.reportLoading, [report.id]: false };
+            }
+        },
+
+        // Run all reports (count only — no detail expansion)
+        async runAll() {
+            this.runAllLoading = true;
+            this.globalError = '';
+            const promises = this.reports.map(async (report) => {
+                this.reportLoading = { ...this.reportLoading, [report.id]: true };
+                try {
+                    const query = typeof report.query === 'string' ? JSON.parse(report.query) : report.query;
+                    const kql = query.fn;
+                    if (!kql) return;
+
+                    const payload = { query: kql + ' | count', database: this.database };
+                    if (this.connectionId) payload.connection_id = this.connectionId;
+
+                    const resp = await fetch('/api/query', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                    });
+
+                    if (resp.ok) {
+                        const result = await resp.json();
+                        if (result.Tables && result.Tables[0] && result.Tables[0].Rows) {
+                            const count = result.Tables[0].Rows[0]?.[0] ?? 0;
+                            await fetch('/api/reports/' + report.id + '/run-stats', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ count: count }),
+                            });
+                        }
+                    }
+                } catch {}
+                this.reportLoading = { ...this.reportLoading, [report.id]: false };
+            });
+
+            await Promise.allSettled(promises);
+            await this.loadReports();
+            this.lastRefresh = new Date().toISOString();
+            this.runAllLoading = false;
+        },
+
+        // Table helpers
+        cellStr(row, col) {
+            const val = row[col];
+            if (val === null || val === undefined) return '';
+            if (typeof val === 'object') return JSON.stringify(val);
+            return String(val);
+        },
+
+        toggleSort(col) {
+            if (this.sortCol === col) {
+                this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
+            } else {
+                this.sortCol = col;
+                this.sortDir = 'asc';
+            }
+        },
+
+        get sortedExpandedRows() {
+            if (!this.sortCol) return this.expandedRows;
+            const col = this.sortCol, dir = this.sortDir === 'asc' ? 1 : -1;
+            return [...this.expandedRows].sort((a, b) => {
+                const va = a[col], vb = b[col];
+                if (va === vb) return 0;
+                if (va === null || va === undefined) return 1;
+                if (vb === null || vb === undefined) return -1;
+                if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+                return String(va).localeCompare(String(vb)) * dir;
+            });
+        },
+
+        // Investigate — try to find an identity column to link to Security Graph
+        investigateUrl(row) {
+            // Look for common identity fields in priority order
+            const idFields = ['PrincipalId', 'ObjectId', 'Id', 'ServicePrincipalId', 'UserId', 'IdentityId', 'SourceId'];
+            for (const f of idFields) {
+                if (row[f]) return '/security-graph?investigate=' + encodeURIComponent(row[f]);
+            }
+            // Try DisplayName-based search
+            const nameFields = ['DisplayName', 'PrincipalDisplayName', 'Identity', 'Name'];
+            for (const f of nameFields) {
+                if (row[f]) return '/security-graph?search=' + encodeURIComponent(row[f]);
+            }
+            return null;
+        },
+
+        exportCsv(report) {
+            if (!this.expandedCols.length) return;
+            const lines = [this.expandedCols.join(',')];
+            for (const row of this.expandedRows) {
+                lines.push(this.expandedCols.map(c => {
+                    const v = row[c];
+                    if (v === null || v === undefined) return '';
+                    const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+                    return s.includes(',') || s.includes('"') || s.includes('\n') ? '"' + s.replace(/"/g, '""') + '"' : s;
+                }).join(','));
+            }
+            const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = (report.name || 'report').replace(/[^a-zA-Z0-9_-]/g, '_') + '.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        },
+
+        formatAgo(dt) {
+            if (!dt) return '';
+            const d = new Date(dt);
+            const now = new Date();
+            const diff = Math.floor((now - d) / 1000);
+            if (diff < 60) return 'just now';
+            if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+            if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+            if (diff < 2592000) return Math.floor(diff / 86400) + 'd ago';
+            return d.toLocaleDateString();
+        },
+    };
+}
+</script>

@@ -1,0 +1,1328 @@
+<!-- Data Harvester Page -->
+<div class="flex-1 overflow-hidden flex flex-col" x-data="harvesterApp()" x-init="init()">
+
+    <!-- Toolbar -->
+    <div class="h-10 bg-gray-200 border-b border-gray-300 flex items-center justify-between px-3">
+        <div class="flex items-center space-x-3">
+            <h2 class="text-sm font-semibold text-gray-700">Data Harvester</h2>
+            <span class="text-xs text-gray-500" x-show="configs.length > 0" x-text="configs[0].name + ' \u2192 ' + (configs[0].database || 'AzureInventory')"></span>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button @click="showCreateForm = true" x-show="configs.length === 0"
+                    class="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700">
+                + New Harvest Config
+            </button>
+            <button @click="seedTestData()" :disabled="seeding"
+                    class="px-3 py-1 text-xs rounded border"
+                    :class="seeding ? 'opacity-50 cursor-not-allowed bg-gray-100 text-gray-500 border-gray-300' : 'bg-orange-50 text-orange-700 border-orange-300 hover:bg-orange-100'"
+                    x-show="configs.length > 0">
+                <span x-show="!seeding">⚡ Seed ASIM Events</span>
+                <span x-show="seeding">Seeding...</span>
+            </button>
+            <button @click="refresh()" class="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200 border border-gray-300">
+                ↻ Refresh
+            </button>
+        </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- Empty state -->
+        <template x-if="configs.length === 0 && !showCreateForm && !loading">
+            <div class="text-center py-16">
+                <svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                <h3 class="text-lg font-medium text-gray-600 mb-2">No Harvest Configuration</h3>
+                <p class="text-sm text-gray-500 mb-4">
+                    The Data Harvester pulls Azure resource inventory, RBAC assignments, identity data,<br>
+                    and security logs into a single Kusto database for the Security Graph and Reports.
+                </p>
+                <p class="text-xs text-gray-400 mb-6">
+                    Requires a connected Resource Graph connection (provides ARM API access).
+                </p>
+                <button @click="showCreateForm = true" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm">
+                    Create Harvest Config
+                </button>
+            </div>
+        </template>
+
+        <!-- Loading state -->
+        <template x-if="loading">
+            <div class="text-center py-16">
+                <div class="animate-spin w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+                <p class="text-sm text-gray-500">Loading harvest status...</p>
+            </div>
+        </template>
+
+        <!-- ═══ Create / Edit Form ═══ -->
+        <template x-if="showCreateForm">
+            <div class="bg-white border border-gray-300 rounded-lg p-6 max-w-3xl">
+                <h3 class="text-sm font-semibold text-gray-800 mb-4" x-text="editingConfig ? 'Edit Harvest Config' : 'New Harvest Config'"></h3>
+
+                <!-- Name + Database + Target -->
+                <div class="grid grid-cols-3 gap-4 mb-5">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Name *</label>
+                        <input type="text" x-model="form.name" placeholder="e.g. Production Inventory"
+                               class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Database Name</label>
+                        <input type="text" x-model="form.database" placeholder="AzureInventory"
+                               class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <p class="text-xs text-gray-400 mt-1">Kusto database name. Default: AzureInventory</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Query Target</label>
+                        <select x-model="form.target_connection_id"
+                                class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                            <option value="">Local (Kustainer)</option>
+                            <template x-for="conn in queryConnections" :key="conn.id">
+                                <option :value="conn.id" x-text="conn.name + ' (' + conn.type + ')'"></option>
+                            </template>
+                        </select>
+                        <p class="text-xs text-gray-400 mt-1">Where Security Graph sends queries</p>
+                    </div>
+                </div>
+
+                <!-- ── ARM Group ── -->
+                <div class="mb-5 border border-gray-200 rounded-lg overflow-hidden">
+                    <div class="flex items-center justify-between px-4 py-2.5 bg-gray-50 border-b border-gray-200 cursor-pointer"
+                         @click="form.armOpen = !form.armOpen">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs" x-text="form.armOpen ? '▼' : '▶'"></span>
+                            <span class="text-xs font-semibold text-gray-700">Azure Resources (ARM)</span>
+                            <span class="text-xs text-gray-400" x-show="form.armEnabled">
+                                — <span x-text="form.armStages.length"></span> stage(s)
+                            </span>
+                        </div>
+                        <label class="flex items-center space-x-1.5" @click.stop>
+                            <input type="checkbox" x-model="form.armEnabled" class="rounded text-blue-600">
+                            <span class="text-xs text-gray-500">Enable</span>
+                        </label>
+                    </div>
+                    <div x-show="form.armOpen && form.armEnabled" class="p-4 space-y-3">
+                        <!-- Connection -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1">Resource Graph Connection *</label>
+                            <select x-model="form.armConnectionId"
+                                    class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:ring-1 focus:ring-blue-500">
+                                <option value="">Select a connection...</option>
+                                <template x-for="conn in rgConnections" :key="conn.id">
+                                    <option :value="conn.id" x-text="conn.name + ' (' + conn.subscription_id + ')'"></option>
+                                </template>
+                            </select>
+                        </div>
+                        <!-- Subscription Discovery -->
+                        <div x-show="form.armConnectionId">
+                            <label class="block text-xs font-medium text-gray-600 mb-1">Subscriptions</label>
+                            <div class="flex items-center space-x-2 mb-2">
+                                <button @click="discoverSubscriptions()" class="px-2 py-1 text-xs bg-gray-100 border border-gray-300 rounded hover:bg-gray-200"
+                                        :disabled="discoveringSubs">
+                                    <span x-show="!discoveringSubs">Discover Subscriptions</span>
+                                    <span x-show="discoveringSubs">Discovering...</span>
+                                </button>
+                                <span class="text-xs text-gray-500" x-show="discoveredSubs.length > 0" x-text="discoveredSubs.length + ' found'"></span>
+                            </div>
+                            <div x-show="discoveredSubs.length > 0" class="space-y-1 max-h-32 overflow-y-auto border border-gray-200 rounded p-2">
+                                <template x-for="sub in discoveredSubs" :key="sub.id">
+                                    <label class="flex items-center space-x-2 text-xs">
+                                        <input type="checkbox" :value="sub.id" x-model="form.armSubscriptionIds" class="rounded">
+                                        <span x-text="sub.displayName || sub.id"></span>
+                                        <span class="text-gray-400" x-text="'(' + sub.id.substring(0,8) + '...)'"></span>
+                                    </label>
+                                </template>
+                            </div>
+                        </div>
+                        <!-- ARM Stage checkboxes -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1">Data Types</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <template x-for="s in armStageOptions" :key="s.id">
+                                    <label class="flex items-center space-x-2 p-2 border rounded hover:bg-gray-50 cursor-pointer"
+                                           :class="form.armStages.includes(s.id) ? 'border-blue-400 bg-blue-50' : 'border-gray-200'">
+                                        <input type="checkbox" :value="s.id" x-model="form.armStages" class="rounded">
+                                        <div>
+                                            <div class="text-xs font-medium" x-text="s.label"></div>
+                                            <div class="text-xs text-gray-400" x-text="s.desc"></div>
+                                        </div>
+                                    </label>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── Graph Group ── -->
+                <div class="mb-5 border border-gray-200 rounded-lg overflow-hidden">
+                    <div class="flex items-center justify-between px-4 py-2.5 bg-gray-50 border-b border-gray-200 cursor-pointer"
+                         @click="form.graphOpen = !form.graphOpen">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs" x-text="form.graphOpen ? '▼' : '▶'"></span>
+                            <span class="text-xs font-semibold text-violet-700">Entra ID (Graph)</span>
+                            <span class="text-xs text-gray-400" x-show="form.graphEnabled">
+                                — <span x-text="form.graphStages.length"></span> stage(s)
+                            </span>
+                        </div>
+                        <label class="flex items-center space-x-1.5" @click.stop>
+                            <input type="checkbox" x-model="form.graphEnabled" class="rounded text-violet-600">
+                            <span class="text-xs text-gray-500">Enable</span>
+                        </label>
+                    </div>
+                    <div x-show="form.graphOpen && form.graphEnabled" class="p-4 space-y-3">
+                        <!-- Connection -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1">Microsoft Graph Connection *</label>
+                            <div x-show="!showGraphCreate">
+                                <select x-model="form.graphConnectionId"
+                                        class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:ring-1 focus:ring-violet-500">
+                                    <option value="">Select a connection...</option>
+                                    <template x-for="conn in graphConnections" :key="conn.id">
+                                        <option :value="conn.id" x-text="conn.name + ' (' + conn.tenant_id.substring(0,8) + '...)'"></option>
+                                    </template>
+                                </select>
+                                <div class="flex items-center mt-1">
+                                    <button type="button" @click="showGraphCreate = true" class="text-xs text-violet-600 hover:text-violet-800">
+                                        + Create Graph Connection
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Inline Graph Connection Creator -->
+                            <div x-show="showGraphCreate" class="bg-violet-50 border border-violet-200 rounded p-3 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold text-violet-800">New Microsoft Graph Connection</span>
+                                    <button type="button" @click="showGraphCreate = false" class="text-xs text-gray-500 hover:text-gray-700">Cancel</button>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs text-gray-600 mb-0.5">Name *</label>
+                                        <input type="text" x-model="graphForm.name" placeholder="e.g. Entra ID - Production"
+                                               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:ring-1 focus:ring-violet-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-gray-600 mb-0.5">Tenant ID *</label>
+                                        <input type="text" x-model="graphForm.tenant_id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                                               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:ring-1 focus:ring-violet-500">
+                                    </div>
+                                </div>
+                                <p class="text-xs text-gray-500">Uses Microsoft Graph PowerShell client. Requires User.Read.All or Directory.Read.All permission.</p>
+                                <div x-show="graphCreateError" class="text-xs text-red-600" x-text="graphCreateError"></div>
+                                <button type="button" @click="createGraphConnection()"
+                                        :disabled="!graphForm.name || !graphForm.tenant_id || creatingGraph || graphAuthInfo"
+                                        :class="(!graphForm.name || !graphForm.tenant_id || creatingGraph || graphAuthInfo) ? 'opacity-50 cursor-not-allowed' : ''"
+                                        class="px-3 py-1.5 text-xs bg-violet-600 text-white rounded hover:bg-violet-700">
+                                    <span x-show="!creatingGraph">Create & Authenticate</span>
+                                    <span x-show="creatingGraph">Creating...</span>
+                                </button>
+                                <!-- Device code display -->
+                                <div x-show="graphAuthInfo" class="mt-2 bg-white border border-violet-300 rounded p-3">
+                                    <p class="text-xs text-gray-600 mb-2">
+                                        Open <a :href="graphAuthInfo && graphAuthInfo.verification_uri" target="_blank" class="text-blue-600 hover:underline font-medium" x-text="graphAuthInfo && graphAuthInfo.verification_uri"></a> and enter:
+                                    </p>
+                                    <div class="flex items-center justify-center bg-gray-50 border rounded py-2 mb-2">
+                                        <code class="text-lg font-mono font-bold tracking-wider select-all" x-text="graphAuthInfo && graphAuthInfo.user_code"></code>
+                                        <button @click="navigator.clipboard.writeText(graphAuthInfo.user_code)" class="ml-2 text-gray-400 hover:text-gray-600" title="Copy">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                                        </button>
+                                    </div>
+                                    <div class="flex items-center text-xs text-gray-500">
+                                        <svg class="animate-spin h-3 w-3 mr-1.5" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                                        Waiting for authentication...
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Graph Stage checkboxes -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1">Data Types</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <template x-for="s in graphStageOptions" :key="s.id">
+                                    <label class="flex items-center space-x-2 p-2 border rounded hover:bg-gray-50 cursor-pointer"
+                                           :class="form.graphStages.includes(s.id) ? 'border-violet-400 bg-violet-50' : 'border-gray-200'">
+                                        <input type="checkbox" :value="s.id" x-model="form.graphStages" class="rounded">
+                                        <div>
+                                            <div class="text-xs font-medium" x-text="s.label"></div>
+                                            <div class="text-xs text-gray-400" x-text="s.desc"></div>
+                                        </div>
+                                    </label>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── Blob Group ── -->
+                <div class="mb-5 border border-gray-200 rounded-lg overflow-hidden">
+                    <div class="flex items-center justify-between px-4 py-2.5 border-b border-gray-200 cursor-pointer"
+                         :class="form.blobEnabled ? 'bg-amber-50' : 'bg-gray-50'"
+                         @click="form.blobOpen = !form.blobOpen">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs" x-text="form.blobOpen ? '▼' : '▶'"></span>
+                            <span class="text-xs font-semibold text-amber-700">Streaming Logs (Blob Storage)</span>
+                            <span class="text-xs text-gray-400" x-show="form.blobEnabled && form.blobContainers.length > 0">
+                                — <span x-text="form.blobContainers.filter(c => c.enabled).length"></span> container(s)
+                            </span>
+                        </div>
+                        <div @click.stop class="flex items-center space-x-2">
+                            <input type="checkbox" x-model="form.blobEnabled" class="rounded text-amber-600">
+                            <span class="text-xs text-gray-500">Enable</span>
+                        </div>
+                    </div>
+
+                    <div x-show="form.blobOpen && form.blobEnabled" class="p-4 space-y-3">
+                        <!-- ARM Connection (for storage key retrieval) -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1">ARM Connection (for storage key access)</label>
+                            <select x-model="form.blobConnectionId"
+                                    class="w-full px-3 py-1.5 border border-gray-300 rounded text-sm">
+                                <option value="">Select connection...</option>
+                                <template x-for="conn in rgConnections" :key="conn.id">
+                                    <option :value="conn.id" x-text="conn.name + ' (' + conn.subscription_id.substring(0,8) + '...)'"></option>
+                                </template>
+                            </select>
+                        </div>
+
+                        <!-- Storage Account -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1">Storage Account Name</label>
+                            <div class="flex space-x-2">
+                                <input type="text" x-model="form.blobStorageAccount"
+                                       placeholder="e.g. exportedsecuritylogs"
+                                       class="flex-1 px-3 py-1.5 border border-gray-300 rounded text-sm">
+                                <button @click="discoverContainers()" type="button"
+                                        :disabled="!form.blobConnectionId || !form.blobStorageAccount || discoveringContainers"
+                                        :class="(!form.blobConnectionId || !form.blobStorageAccount || discoveringContainers) ? 'opacity-50 cursor-not-allowed' : ''"
+                                        class="px-3 py-1.5 text-xs bg-amber-600 text-white rounded hover:bg-amber-700">
+                                    <span x-show="!discoveringContainers">Discover</span>
+                                    <span x-show="discoveringContainers">Scanning...</span>
+                                </button>
+                            </div>
+                            <p class="text-xs text-gray-400 mt-1">Azure storage account containing diagnostic log exports.</p>
+                        </div>
+
+                        <!-- Discovered containers -->
+                        <div x-show="form.blobContainers.length > 0" class="space-y-2">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-medium text-gray-600">Containers</label>
+                                <span class="text-xs text-gray-400" x-text="form.blobContainers.length + ' found'"></span>
+                            </div>
+
+                            <template x-for="(cont, ci) in form.blobContainers" :key="cont.name">
+                                <div class="border border-gray-200 rounded p-3 space-y-2"
+                                     :class="cont.enabled ? 'bg-amber-50 border-amber-300' : ''">
+                                    <div class="flex items-center justify-between">
+                                        <label class="flex items-center space-x-2">
+                                            <input type="checkbox" x-model="cont.enabled" class="rounded text-amber-600">
+                                            <span class="text-xs font-medium" x-text="cont.name"></span>
+                                        </label>
+                                        <div class="flex items-center space-x-2">
+                                            <!-- Auto-matched badge -->
+                                            <span x-show="cont.auto_matched"
+                                                  class="px-1.5 py-0.5 text-xs rounded bg-green-100 text-green-700">
+                                                ✓ <span x-text="cont.schema_file.replace('.kql','')"></span>
+                                            </span>
+                                            <!-- Manual schema indicator -->
+                                            <span x-show="!cont.auto_matched && cont.schema_file"
+                                                  class="px-1.5 py-0.5 text-xs rounded bg-amber-100 text-amber-700"
+                                                  x-text="cont.schema_file.replace('.kql','')"></span>
+                                            <span x-show="!cont.auto_matched && !cont.schema_file && cont.enabled"
+                                                  class="px-1.5 py-0.5 text-xs rounded bg-red-100 text-red-600">No schema</span>
+                                        </div>
+                                    </div>
+                                    <div x-show="cont.enabled" class="space-y-2">
+                                        <!-- Schema selection (only for unmatched containers) -->
+                                        <div x-show="!cont.auto_matched" class="grid grid-cols-2 gap-2">
+                                            <div>
+                                                <label class="block text-xs text-gray-500 mb-0.5">Schema (.kql)</label>
+                                                <select x-model="cont.schema_file"
+                                                        @change="if(cont.schema_file) { const s = availableSchemas.find(x => x.name + '.kql' === cont.schema_file); if(s && s.final_table) cont.target_table = s.final_table; }"
+                                                        class="w-full px-2 py-1 border border-gray-300 rounded text-xs">
+                                                    <option value="">Select schema...</option>
+                                                    <template x-for="s in availableSchemas" :key="s.name">
+                                                        <option :value="s.name + '.kql'" x-text="s.name"></option>
+                                                    </template>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="block text-xs text-gray-500 mb-0.5">Target Table</label>
+                                                <input type="text" x-model="cont.target_table"
+                                                       :placeholder="inferTableName(cont.name)"
+                                                       class="w-full px-2 py-1 border border-gray-300 rounded text-xs">
+                                            </div>
+                                        </div>
+                                        <!-- Date range (always shown when enabled) -->
+                                        <div class="flex items-center space-x-2">
+                                            <label class="text-xs text-gray-500 whitespace-nowrap">Date range:</label>
+                                            <input type="date" x-model="cont.date_from"
+                                                   class="flex-1 px-1 py-1 border border-gray-300 rounded text-xs">
+                                            <span class="text-xs text-gray-400">→</span>
+                                            <input type="date" x-model="cont.date_to"
+                                                   placeholder="now"
+                                                   class="flex-1 px-1 py-1 border border-gray-300 rounded text-xs">
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Schema Management -->
+                        <div class="border-t border-gray-200 pt-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-xs font-medium text-gray-600">Schemas</span>
+                                    <span class="text-xs text-gray-400"
+                                          x-text="availableSchemas.filter(s => s.builtin).length + ' built-in'"></span>
+                                    <span class="text-xs text-amber-600" x-show="availableSchemas.some(s => !s.builtin)"
+                                          x-text="'+ ' + availableSchemas.filter(s => !s.builtin).length + ' custom'"></span>
+                                </div>
+                                <button @click="showSchemaUpload = !showSchemaUpload" type="button"
+                                        class="text-xs text-amber-600 hover:text-amber-800">
+                                    <span x-text="showSchemaUpload ? 'Cancel' : '+ Custom Schema'"></span>
+                                </button>
+                            </div>
+
+                            <!-- Custom schema upload -->
+                            <div x-show="showSchemaUpload" class="bg-amber-50 border border-amber-200 rounded p-3 mb-2 space-y-2">
+                                <div>
+                                    <label class="block text-xs text-gray-600 mb-0.5">Schema Name</label>
+                                    <input type="text" x-model="schemaUploadName" placeholder="e.g. CustomAppLogs"
+                                           class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-gray-600 mb-0.5">KQL Content</label>
+                                    <textarea x-model="schemaUploadContent" rows="6"
+                                              placeholder=".create-merge table CustomAppLogsRaw (records:dynamic)&#10;..."
+                                              class="w-full px-2 py-1.5 border border-gray-300 rounded text-xs font-mono"></textarea>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <button @click="uploadSchema()" type="button"
+                                            :disabled="!schemaUploadName || !schemaUploadContent"
+                                            :class="(!schemaUploadName || !schemaUploadContent) ? 'opacity-50 cursor-not-allowed' : ''"
+                                            class="px-3 py-1.5 text-xs bg-amber-600 text-white rounded hover:bg-amber-700">
+                                        Save Schema
+                                    </button>
+                                    <span x-show="schemaUploadError" class="text-xs text-red-600" x-text="schemaUploadError"></span>
+                                    <span x-show="schemaUploadSuccess" class="text-xs text-green-600">Saved!</span>
+                                </div>
+                            </div>
+
+                            <!-- Custom schemas list (only show user-uploaded) -->
+                            <div x-show="availableSchemas.some(s => !s.builtin)">
+                                <div class="flex flex-wrap gap-1.5">
+                                    <template x-for="s in availableSchemas.filter(s => !s.builtin)" :key="s.name">
+                                        <span class="inline-flex items-center px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800">
+                                            <span x-text="s.name"></span>
+                                            <span class="ml-1 text-amber-500" x-show="s.has_function">✓fn</span>
+                                            <span class="ml-1 text-amber-500" x-show="s.has_policy">✓policy</span>
+                                            <button @click="deleteSchema(s.name)" type="button"
+                                                    class="ml-1.5 text-amber-400 hover:text-red-600">&times;</button>
+                                        </span>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Buttons -->
+                <div class="flex items-center space-x-2">
+                    <button @click="saveConfig()"
+                            class="px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700"
+                            :disabled="!form.name || (!form.armEnabled && !form.graphEnabled && !form.blobEnabled)">
+                        <span x-text="editingConfig ? 'Update' : 'Create'"></span>
+                    </button>
+                    <button @click="cancelForm()" class="px-4 py-2 bg-gray-100 text-gray-700 rounded text-sm hover:bg-gray-200 border border-gray-300">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </template>
+
+        <!-- ═══ Config Cards ═══ -->
+        <template x-if="!showCreateForm && configs.length > 0">
+            <div class="space-y-4">
+                <template x-for="item in statuses" :key="item.config.id">
+                    <div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
+                        <!-- Card Header -->
+                        <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-2 h-2 rounded-full"
+                                     :class="cardStatusDot(item)"></div>
+                                <h3 class="text-sm font-semibold text-gray-800" x-text="item.config.name"></h3>
+                                <span class="text-xs text-gray-500" x-text="'→ ' + item.config.database"></span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button @click="startAll(item.config.id)"
+                                        x-show="!item.is_running && !isAnyGroupRunning(item)"
+                                        class="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700">
+                                    ▶ Run All
+                                </button>
+                                <button @click="cancelAll(item.config.id)"
+                                        x-show="item.is_running"
+                                        class="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700">
+                                    ■ Cancel
+                                </button>
+                                <button @click="editConfig(item.config)" class="px-2 py-1 text-xs text-gray-600 hover:text-gray-900">Edit</button>
+                                <button @click="deleteConfig(item.config.id)" class="px-2 py-1 text-xs text-red-500 hover:text-red-700">Delete</button>
+                            </div>
+                        </div>
+
+                        <!-- ── ARM Group Section ── -->
+                        <template x-if="item.config.arm && item.config.arm.enabled && item.config.arm.enabled.length > 0">
+                            <div class="border-b border-gray-100">
+                                <div class="flex items-center justify-between px-4 py-2 bg-gray-50 cursor-pointer"
+                                     @click="toggleGroup(item.config.id, 'arm')">
+                                    <div class="flex items-center space-x-2">
+                                        <span class="text-xs text-gray-400" x-text="isGroupOpen(item.config.id, 'arm') ? '▼' : '▶'"></span>
+                                        <span class="text-xs font-semibold text-gray-700">Azure Resources (ARM)</span>
+                                        <span class="text-xs text-gray-400" x-text="item.config.arm.enabled.length + ' stages'"></span>
+                                        <!-- Group status dot -->
+                                        <template x-if="item.groups && item.groups.arm">
+                                            <div class="w-1.5 h-1.5 rounded-full"
+                                                 :class="groupDot(item.groups.arm)"></div>
+                                        </template>
+                                    </div>
+                                    <div class="flex items-center space-x-2" @click.stop>
+                                        <button @click="startGroup(item.config.id, 'arm')"
+                                                x-show="!item.is_running && !(item.groups && item.groups.arm && item.groups.arm.is_running)"
+                                                class="px-2 py-0.5 text-xs bg-blue-600 text-white rounded hover:bg-blue-700">
+                                            ▶ Run ARM
+                                        </button>
+                                        <button @click="cancelGroup(item.config.id, 'arm')"
+                                                x-show="item.groups && item.groups.arm && item.groups.arm.is_running"
+                                                class="px-2 py-0.5 text-xs bg-red-600 text-white rounded hover:bg-red-700">
+                                            ■ Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                                <!-- ARM Progress -->
+                                <div x-show="item.groups && item.groups.arm && item.groups.arm.is_running && item.groups.arm.progress"
+                                     class="px-4 py-2 bg-blue-50">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-xs text-blue-800" x-text="item.groups?.arm?.progress?.message || ''"></span>
+                                        <span class="text-xs text-blue-600" x-text="Math.round(item.groups?.arm?.progress?.percent || 0) + '%'"></span>
+                                    </div>
+                                    <div class="w-full bg-blue-200 rounded-full h-1">
+                                        <div class="bg-blue-600 h-1 rounded-full transition-all duration-500"
+                                             :style="'width: ' + (item.groups?.arm?.progress?.percent || 0) + '%'"></div>
+                                    </div>
+                                </div>
+                                <!-- ARM Details -->
+                                <div x-show="isGroupOpen(item.config.id, 'arm')" class="px-4 py-2">
+                                    <div class="flex flex-wrap gap-1.5 mb-2">
+                                        <template x-for="t in item.config.arm.enabled" :key="t">
+                                            <span class="px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-700" x-text="stageLabel(t)"></span>
+                                        </template>
+                                    </div>
+                                    <!-- ARM latest run stats -->
+                                    <template x-if="item.groups && item.groups.arm && item.groups.arm.latest_run">
+                                        <div class="text-xs text-gray-500 flex items-center space-x-3">
+                                            <span x-text="'Last: ' + formatTime(item.groups.arm.latest_run.started_at)"></span>
+                                            <span x-text="item.groups.arm.latest_run.statistics.total_records + ' records'"></span>
+                                            <span x-text="formatDuration(item.groups.arm.latest_run.statistics.duration_seconds)"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- ── Graph Group Section ── -->
+                        <template x-if="item.config.graph && item.config.graph.enabled && item.config.graph.enabled.length > 0">
+                            <div class="border-b border-gray-100">
+                                <div class="flex items-center justify-between px-4 py-2 bg-gray-50 cursor-pointer"
+                                     @click="toggleGroup(item.config.id, 'graph')">
+                                    <div class="flex items-center space-x-2">
+                                        <span class="text-xs text-gray-400" x-text="isGroupOpen(item.config.id, 'graph') ? '▼' : '▶'"></span>
+                                        <span class="text-xs font-semibold text-violet-700">Entra ID (Graph)</span>
+                                        <span class="text-xs text-gray-400" x-text="item.config.graph.enabled.length + ' stages'"></span>
+                                        <template x-if="item.groups && item.groups.graph">
+                                            <div class="w-1.5 h-1.5 rounded-full"
+                                                 :class="groupDot(item.groups.graph)"></div>
+                                        </template>
+                                    </div>
+                                    <div class="flex items-center space-x-2" @click.stop>
+                                        <button @click="startGroup(item.config.id, 'graph')"
+                                                x-show="!item.is_running && !(item.groups && item.groups.graph && item.groups.graph.is_running)"
+                                                class="px-2 py-0.5 text-xs bg-violet-600 text-white rounded hover:bg-violet-700">
+                                            ▶ Run Graph
+                                        </button>
+                                        <button @click="cancelGroup(item.config.id, 'graph')"
+                                                x-show="item.groups && item.groups.graph && item.groups.graph.is_running"
+                                                class="px-2 py-0.5 text-xs bg-red-600 text-white rounded hover:bg-red-700">
+                                            ■ Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                                <!-- Graph Progress -->
+                                <div x-show="item.groups && item.groups.graph && item.groups.graph.is_running && item.groups.graph.progress"
+                                     class="px-4 py-2 bg-violet-50">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-xs text-violet-800" x-text="item.groups?.graph?.progress?.message || ''"></span>
+                                        <span class="text-xs text-violet-600" x-text="Math.round(item.groups?.graph?.progress?.percent || 0) + '%'"></span>
+                                    </div>
+                                    <div class="w-full bg-violet-200 rounded-full h-1">
+                                        <div class="bg-violet-600 h-1 rounded-full transition-all duration-500"
+                                             :style="'width: ' + (item.groups?.graph?.progress?.percent || 0) + '%'"></div>
+                                    </div>
+                                </div>
+                                <!-- Graph Details -->
+                                <div x-show="isGroupOpen(item.config.id, 'graph')" class="px-4 py-2">
+                                    <div class="flex flex-wrap gap-1.5 mb-2">
+                                        <template x-for="t in item.config.graph.enabled" :key="t">
+                                            <span class="px-2 py-0.5 text-xs rounded-full bg-violet-100 text-violet-700" x-text="stageLabel(t)"></span>
+                                        </template>
+                                    </div>
+                                    <template x-if="item.groups && item.groups.graph && item.groups.graph.latest_run">
+                                        <div class="text-xs text-gray-500 flex items-center space-x-3">
+                                            <span x-text="'Last: ' + formatTime(item.groups.graph.latest_run.started_at)"></span>
+                                            <span x-text="item.groups.graph.latest_run.statistics.total_records + ' records'"></span>
+                                            <span x-text="formatDuration(item.groups.graph.latest_run.statistics.duration_seconds)"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- ── Blob Group Section ── -->
+                        <template x-if="item.config.blob && item.config.blob.containers && item.config.blob.containers.length > 0">
+                            <div class="border-b border-gray-100">
+                                <div class="flex items-center justify-between px-4 py-2 bg-gray-50 cursor-pointer"
+                                     @click="toggleGroup(item.config.id, 'blob')">
+                                    <div class="flex items-center space-x-2">
+                                        <span class="text-xs text-gray-400" x-text="isGroupOpen(item.config.id, 'blob') ? '▼' : '▶'"></span>
+                                        <span class="text-xs font-semibold text-amber-700">Streaming Logs (Blob)</span>
+                                        <span class="text-xs text-gray-400"
+                                              x-text="item.config.blob.containers.filter(c => c.enabled).length + ' container(s)'"></span>
+                                        <span class="text-xs text-gray-400" x-text="'→ ' + item.config.blob.storage_account"></span>
+                                    </div>
+                                </div>
+
+                                <div x-show="isGroupOpen(item.config.id, 'blob')" class="px-4 py-2 space-y-2">
+                                    <template x-for="cont in item.config.blob.containers.filter(c => c.enabled)" :key="cont.name">
+                                        <div class="flex items-center justify-between py-1.5 border-b border-gray-100 last:border-0">
+                                            <div class="flex items-center space-x-3">
+                                                <!-- Per-container status dot -->
+                                                <template x-if="item.groups && item.groups['blob:' + cont.name]">
+                                                    <div class="w-1.5 h-1.5 rounded-full"
+                                                         :class="groupDot(item.groups['blob:' + cont.name])"></div>
+                                                </template>
+                                                <template x-if="!(item.groups && item.groups['blob:' + cont.name])">
+                                                    <div class="w-1.5 h-1.5 rounded-full bg-gray-300"></div>
+                                                </template>
+                                                <span class="text-xs font-medium" x-text="cont.name"></span>
+                                                <span class="text-xs text-gray-400" x-show="cont.schema_file" x-text="cont.schema_file.replace('.kql','')"></span>
+                                                <span class="text-xs text-gray-400" x-show="cont.date_from"
+                                                      x-text="cont.date_from + (cont.date_to ? ' → ' + cont.date_to : ' → now')"></span>
+                                            </div>
+                                            <div class="flex items-center space-x-2">
+                                                <!-- Latest run stats for this container -->
+                                                <template x-if="item.groups && item.groups['blob:' + cont.name] && item.groups['blob:' + cont.name].latest_run">
+                                                    <span class="text-xs text-gray-400"
+                                                          x-text="item.groups['blob:' + cont.name].latest_run.statistics.total_records + ' records'"></span>
+                                                </template>
+                                                <button @click.stop="startBlobContainer(item.config.id, cont.name)"
+                                                        x-show="!(item.groups && item.groups['blob:' + cont.name] && item.groups['blob:' + cont.name].is_running)"
+                                                        :disabled="!cont.schema_file"
+                                                        :class="!cont.schema_file ? 'opacity-40 cursor-not-allowed' : ''"
+                                                        class="px-2 py-0.5 text-xs bg-amber-600 text-white rounded hover:bg-amber-700">
+                                                    ▶ Import
+                                                </button>
+                                                <button @click.stop="cancelGroup(item.config.id, 'blob:' + cont.name)"
+                                                        x-show="item.groups && item.groups['blob:' + cont.name] && item.groups['blob:' + cont.name].is_running"
+                                                        class="px-2 py-0.5 text-xs bg-red-600 text-white rounded hover:bg-red-700">
+                                                    ■ Cancel
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    <!-- Blob container progress bars -->
+                                    <template x-for="cont in item.config.blob.containers.filter(c => c.enabled)" :key="'prog-' + cont.name">
+                                        <div x-show="item.groups && item.groups['blob:' + cont.name] && item.groups['blob:' + cont.name].is_running && item.groups['blob:' + cont.name].progress"
+                                             class="bg-amber-50 rounded px-3 py-1.5">
+                                            <div class="flex items-center justify-between mb-0.5">
+                                                <span class="text-xs text-amber-800"
+                                                      x-text="(item.groups && item.groups['blob:' + cont.name] && item.groups['blob:' + cont.name].progress) ? item.groups['blob:' + cont.name].progress.message : ''"></span>
+                                                <span class="text-xs text-amber-600"
+                                                      x-text="(item.groups && item.groups['blob:' + cont.name] && item.groups['blob:' + cont.name].progress) ? Math.round(item.groups['blob:' + cont.name].progress.percent) + '%' : ''"></span>
+                                            </div>
+                                            <div class="w-full bg-amber-200 rounded-full h-1">
+                                                <div class="bg-amber-600 h-1 rounded-full transition-all duration-500"
+                                                     :style="'width: ' + ((item.groups && item.groups['blob:' + cont.name] && item.groups['blob:' + cont.name].progress) ? item.groups['blob:' + cont.name].progress.percent : 0) + '%'"></div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- ── Overall "Run All" Progress ── -->
+                        <div x-show="item.is_running && item.progress" class="px-4 py-2 bg-green-50 border-b border-green-100">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-medium text-green-800" x-text="item.progress ? item.progress.message : 'Starting...'"></span>
+                                <span class="text-xs text-green-600" x-text="item.progress ? Math.round(item.progress.percent) + '%' : ''"></span>
+                            </div>
+                            <div class="w-full bg-green-200 rounded-full h-1.5">
+                                <div class="bg-green-600 h-1.5 rounded-full transition-all duration-500"
+                                     :style="'width: ' + (item.progress ? item.progress.percent : 0) + '%'"></div>
+                            </div>
+                        </div>
+
+                        <!-- ── Card Footer ── -->
+                        <div class="px-4 py-2 bg-gray-50 flex items-center justify-between text-xs text-gray-500">
+                            <template x-if="item.latest_run">
+                                <div class="flex items-center space-x-4">
+                                    <span x-text="'Last run: ' + formatTime(item.latest_run.started_at)"></span>
+                                    <span x-text="item.latest_run.statistics.total_records + ' records in ' + formatDuration(item.latest_run.statistics.duration_seconds)"></span>
+                                    <span x-show="item.latest_run.error" class="text-yellow-600" x-text="item.latest_run.error"></span>
+                                </div>
+                            </template>
+                            <template x-if="!item.latest_run">
+                                <span class="text-gray-400">No harvest runs yet</span>
+                            </template>
+                            <button @click="viewRuns(item.config.id)" class="text-blue-600 hover:underline">History</button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </template>
+
+        <!-- ═══ Run History Modal ═══ -->
+        <template x-if="showHistory">
+            <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" @click.self="showHistory = false">
+                <div class="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-[80vh] overflow-hidden">
+                    <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+                        <h3 class="text-sm font-semibold text-gray-800">Harvest History</h3>
+                        <button @click="showHistory = false" class="text-gray-500 hover:text-gray-700">✕</button>
+                    </div>
+                    <div class="overflow-y-auto max-h-[60vh] p-4">
+                        <table class="w-full text-xs">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="text-left px-3 py-2 text-gray-600">Started</th>
+                                    <th class="text-left px-3 py-2 text-gray-600">Group</th>
+                                    <th class="text-left px-3 py-2 text-gray-600">Status</th>
+                                    <th class="text-right px-3 py-2 text-gray-600">Records</th>
+                                    <th class="text-right px-3 py-2 text-gray-600">Duration</th>
+                                    <th class="text-left px-3 py-2 text-gray-600">Details</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="run in historyRuns" :key="run.id">
+                                    <tr class="border-t border-gray-100 hover:bg-gray-50">
+                                        <td class="px-3 py-2" x-text="formatTime(run.started_at)"></td>
+                                        <td class="px-3 py-2">
+                                            <span class="px-1.5 py-0.5 rounded text-xs"
+                                                  :class="{
+                                                      'bg-blue-100 text-blue-700': run.group === 'arm',
+                                                      'bg-violet-100 text-violet-700': run.group === 'graph',
+                                                      'bg-amber-100 text-amber-700': run.group && run.group.startsWith('blob:'),
+                                                      'bg-green-100 text-green-700': run.group === 'all' || !run.group
+                                                  }"
+                                                  x-text="(run.group && run.group.startsWith('blob:')) ? run.group.replace('blob:', '') : (run.group || 'all')"></span>
+                                        </td>
+                                        <td class="px-3 py-2">
+                                            <span class="px-2 py-0.5 rounded-full text-xs"
+                                                  :class="{
+                                                      'bg-green-100 text-green-700': run.status === 'completed',
+                                                      'bg-red-100 text-red-700': run.status === 'failed',
+                                                      'bg-blue-100 text-blue-700': run.status === 'running',
+                                                      'bg-gray-100 text-gray-700': run.status === 'cancelled'
+                                                  }"
+                                                  x-text="run.status"></span>
+                                        </td>
+                                        <td class="px-3 py-2 text-right" x-text="run.statistics.total_records || 0"></td>
+                                        <td class="px-3 py-2 text-right" x-text="formatDuration(run.statistics.duration_seconds)"></td>
+                                        <td class="px-3 py-2 text-gray-500" x-text="run.error || '—'"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                        <div x-show="historyRuns.length === 0" class="text-center py-8 text-gray-400 text-sm">
+                            No harvest runs found
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+    </div>
+</div>
+
+<script>
+function harvesterApp() {
+    return {
+        configs: [],
+        statuses: [],
+        loading: true,
+        showCreateForm: false,
+        editingConfig: null,
+        showHistory: false,
+        historyRuns: [],
+        rgConnections: [],
+        graphConnections: [],
+        queryConnections: [],   // connections that can receive queries (ADX, EventHouse)
+        discoveredSubs: [],
+        discoveringSubs: false,
+        discoveringContainers: false,
+        availableSchemas: [],
+        showSchemaUpload: false,
+        schemaUploadName: '',
+        schemaUploadContent: '',
+        schemaUploadError: '',
+        schemaUploadSuccess: false,
+        pollTimer: null,
+        seeding: false,
+        showGraphCreate: false,
+        creatingGraph: false,
+        graphCreateError: '',
+        graphForm: { name: '', tenant_id: '' },
+        graphAuthInfo: null,
+        graphAuthConnId: null,
+        openGroups: {},  // { configId: { arm: true, graph: false } }
+
+        // Stage metadata
+        armStageOptions: [
+            { id: 'management_groups', label: 'Management Groups', desc: 'Tenant hierarchy & scope chain' },
+            { id: 'resources', label: 'Subscription Resources', desc: 'VMs, Storage, Networks, etc.' },
+            { id: 'resource_groups', label: 'Resource Groups', desc: 'Organizational containers & tags' },
+            { id: 'role_assignments', label: 'RBAC Role Assignments', desc: 'Who has access to what' },
+            { id: 'role_definitions', label: 'RBAC Role Definitions', desc: 'Role permissions & access levels' },
+        ],
+        graphStageOptions: [
+            { id: 'users', label: 'Entra ID Users', desc: 'Identity, licensing & sync status' },
+            { id: 'groups', label: 'Entra ID Groups', desc: 'Security, M365 & dynamic groups' },
+            { id: 'group_members', label: 'Group Memberships', desc: 'Who belongs to which groups' },
+            { id: 'service_principals', label: 'Service Principals', desc: 'Enterprise apps & managed identities' },
+            { id: 'applications', label: 'App Registrations', desc: 'Tenant-owned app definitions' },
+            { id: 'app_role_assignments', label: 'App Role Assignments', desc: 'API permissions granted to SPs' },
+            { id: 'directory_roles', label: 'Directory Roles', desc: 'Global Admin, User Admin, etc.' },
+            { id: 'oauth2_grants', label: 'OAuth2 Permission Grants', desc: 'Delegated consent to apps' },
+            { id: 'conditional_access', label: 'Conditional Access Policies', desc: 'Security controls' },
+            { id: 'app_owners', label: 'Application Owners', desc: 'Who owns app registrations & SPs' },
+            { id: 'credentials', label: 'Identity Credentials', desc: 'Certs & secrets on SPs & apps' },
+        ],
+
+        stageLabels: {
+            resources: 'Resources', resource_groups: 'Resource Groups',
+            role_assignments: 'RBAC', role_definitions: 'Role Defs',
+            users: 'Users', groups: 'Groups', group_members: 'Members',
+            service_principals: 'SPs', applications: 'Apps',
+            app_role_assignments: 'App Roles', directory_roles: 'Dir Roles',
+            oauth2_grants: 'OAuth2', conditional_access: 'CA Policies',
+            app_owners: 'Owners', credentials: 'Credentials',
+        },
+
+        form: {
+            name: '',
+            database: 'AzureInventory',
+            target_connection_id: '',
+            armEnabled: true,
+            armOpen: true,
+            armConnectionId: '',
+            armStages: ['resources', 'resource_groups', 'role_assignments', 'role_definitions'],
+            armSubscriptionIds: [],
+            graphEnabled: false,
+            graphOpen: false,
+            graphConnectionId: '',
+            graphStages: [],
+            blobEnabled: false,
+            blobOpen: false,
+            blobConnectionId: '',
+            blobStorageAccount: '',
+            blobContainers: [],
+        },
+
+        async init() {
+            await this.loadConnections();
+            await this.loadSchemas();
+            await this.refresh();
+            this.startPolling();
+        },
+
+        async loadConnections() {
+            try {
+                const res = await fetch('/api/connections/');
+                const conns = await res.json();
+                this.rgConnections = (conns || []).filter(c => c.type === 'resource-graph' && c.status === 'connected');
+                this.graphConnections = (conns || []).filter(c => c.type === 'graph' && c.status === 'connected');
+                this.queryConnections = (conns || []).filter(c => c.capabilities && c.capabilities.can_query && c.status === 'connected');
+            } catch (e) {
+                console.error('Failed to load connections:', e);
+            }
+        },
+
+        async loadSchemas() {
+            try {
+                const res = await fetch('/api/harvester/schemas');
+                this.availableSchemas = await res.json() || [];
+            } catch (e) {
+                console.error('Failed to load schemas:', e);
+            }
+        },
+
+        async createGraphConnection() {
+            this.graphCreateError = '';
+            this.creatingGraph = true;
+            try {
+                const resp = await fetch('/api/connections/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: 'graph',
+                        name: this.graphForm.name,
+                        tenant_id: this.graphForm.tenant_id,
+                    }),
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.error || 'Failed to create Graph connection');
+                const connId = data.id;
+
+                const authResp = await fetch(`/api/connections/${connId}/authenticate`, { method: 'POST' });
+                const authData = await authResp.json();
+                if (!authResp.ok) throw new Error(authData.error || 'Failed to start authentication');
+
+                this.graphAuthInfo = authData;
+                this.graphAuthConnId = connId;
+
+                const poll = setInterval(async () => {
+                    try {
+                        const sr = await fetch(`/api/connections/${connId}/status`);
+                        const sd = await sr.json();
+                        if (sd.status === 'connected') {
+                            clearInterval(poll);
+                            this.graphAuthInfo = null;
+                            this.showGraphCreate = false;
+                            this.graphForm = { name: '', tenant_id: '' };
+                            await this.loadConnections();
+                            this.form.graphConnectionId = connId;
+                        } else if (sd.status === 'error') {
+                            clearInterval(poll);
+                            this.graphCreateError = sd.last_error || 'Authentication failed';
+                            this.graphAuthInfo = null;
+                        }
+                    } catch (e) { /* keep polling */ }
+                }, 3000);
+            } catch (e) {
+                this.graphCreateError = e.message;
+            } finally {
+                this.creatingGraph = false;
+            }
+        },
+
+        async refresh() {
+            this.loading = true;
+            try {
+                const res = await fetch('/api/harvester/status');
+                const data = await res.json();
+                this.statuses = data || [];
+                this.configs = this.statuses.map(s => s.config);
+            } catch (e) {
+                console.error('Failed to load harvester status:', e);
+            }
+            this.loading = false;
+        },
+
+        startPolling() {
+            this.pollTimer = setInterval(async () => {
+                const anyRunning = this.statuses.some(s =>
+                    s.is_running ||
+                    (s.groups && Object.values(s.groups).some(g => g.is_running))
+                );
+                if (anyRunning) {
+                    await this.refresh();
+                }
+            }, 2000);
+        },
+
+        async discoverSubscriptions() {
+            if (!this.form.armConnectionId) return;
+            this.discoveringSubs = true;
+            try {
+                const res = await fetch('/api/harvester/subscriptions?connection_id=' + this.form.armConnectionId);
+                this.discoveredSubs = await res.json() || [];
+            } catch (e) {
+                console.error('Failed to discover subscriptions:', e);
+            }
+            this.discoveringSubs = false;
+        },
+
+        // ── Blob container discovery ──
+
+        async discoverContainers() {
+            if (!this.form.blobConnectionId || !this.form.blobStorageAccount) return;
+            this.discoveringContainers = true;
+            try {
+                const params = new URLSearchParams({
+                    connection_id: this.form.blobConnectionId,
+                    account: this.form.blobStorageAccount,
+                });
+                const res = await fetch('/api/harvester/blob/containers?' + params);
+                const data = await res.json();
+                if (!res.ok) {
+                    alert('Error: ' + (data.error || 'Failed to discover containers'));
+                    return;
+                }
+
+                // Merge discovered containers with existing form state (preserve user edits)
+                const existing = {};
+                for (const c of this.form.blobContainers) {
+                    existing[c.name] = c;
+                }
+
+                this.form.blobContainers = (data || []).map(c => {
+                    if (existing[c.name]) return existing[c.name]; // keep user edits
+
+                    // Use auto-matched schema from backend if available
+                    const schemaName = c.matched_schema || '';
+                    const hasBuiltinSchema = !!c.matched_schema;
+
+                    return {
+                        name: c.name,
+                        target_table: schemaName || this.inferTableName(c.name),
+                        schema_file: schemaName ? schemaName + '.kql' : '',
+                        enabled: hasBuiltinSchema, // auto-enable containers with known schemas
+                        date_from: '',
+                        date_to: '',
+                        auto_matched: hasBuiltinSchema, // track for UI display
+                    };
+                });
+            } catch (e) {
+                console.error('Failed to discover containers:', e);
+                alert('Error discovering containers: ' + e.message);
+            }
+            this.discoveringContainers = false;
+        },
+
+        inferTableName(containerName) {
+            // insights-logs-signinlogs → SigninLogs
+            // insights-logs-auditlogs → AuditLogs
+            const parts = containerName.replace(/^insights-logs-/i, '').split('-');
+            return parts.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join('');
+        },
+
+        // ── Schema management ──
+
+        async uploadSchema() {
+            this.schemaUploadError = '';
+            this.schemaUploadSuccess = false;
+            try {
+                const res = await fetch('/api/harvester/schemas', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: this.schemaUploadName,
+                        content: this.schemaUploadContent,
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    this.schemaUploadError = data.error || 'Failed to save schema';
+                    return;
+                }
+                this.schemaUploadSuccess = true;
+                this.schemaUploadName = '';
+                this.schemaUploadContent = '';
+                await this.loadSchemas();
+                setTimeout(() => { this.schemaUploadSuccess = false; }, 2000);
+            } catch (e) {
+                this.schemaUploadError = e.message;
+            }
+        },
+
+        async deleteSchema(name) {
+            if (!confirm('Delete schema "' + name + '"?')) return;
+            try {
+                await fetch('/api/harvester/schemas/' + name, { method: 'DELETE' });
+                await this.loadSchemas();
+            } catch (e) {
+                console.error('Failed to delete schema:', e);
+            }
+        },
+
+        // ── Blob execution ──
+
+        async startBlobContainer(configId, containerName) {
+            try {
+                const res = await fetch(`/api/harvester/configs/${configId}/start/blob/${encodeURIComponent(containerName)}`, { method: 'POST' });
+                const data = await res.json();
+                if (data.error) { alert('Error: ' + data.error); return; }
+                await this.refresh();
+            } catch (e) {
+                console.error('Failed to start blob import:', e);
+            }
+        },
+
+        // ── Config CRUD ──
+
+        async saveConfig() {
+            const body = {
+                name: this.form.name,
+                database: this.form.database || 'AzureInventory',
+                target_connection_id: this.form.target_connection_id || '',
+            };
+
+            if (this.form.armEnabled && this.form.armConnectionId && this.form.armStages.length > 0) {
+                body.arm = {
+                    connection_id: this.form.armConnectionId,
+                    enabled: this.form.armStages,
+                    subscription_ids: this.form.armSubscriptionIds.length > 0 ? this.form.armSubscriptionIds : undefined,
+                };
+            }
+
+            if (this.form.graphEnabled && this.form.graphConnectionId && this.form.graphStages.length > 0) {
+                body.graph = {
+                    connection_id: this.form.graphConnectionId,
+                    enabled: this.form.graphStages,
+                };
+            }
+
+            if (this.form.blobEnabled && this.form.blobConnectionId && this.form.blobStorageAccount) {
+                const enabledContainers = this.form.blobContainers.filter(c => c.enabled);
+                if (enabledContainers.length > 0) {
+                    body.blob = {
+                        connection_id: this.form.blobConnectionId,
+                        storage_account: this.form.blobStorageAccount,
+                        containers: enabledContainers.map(c => ({
+                            name: c.name,
+                            target_table: c.target_table || this.inferTableName(c.name),
+                            schema_file: c.schema_file || '',
+                            enabled: true,
+                            date_from: c.date_from || undefined,
+                            date_to: c.date_to || undefined,
+                        })),
+                    };
+                }
+            }
+
+            try {
+                const url = this.editingConfig
+                    ? '/api/harvester/configs/' + this.editingConfig.id
+                    : '/api/harvester/configs';
+                const method = this.editingConfig ? 'PUT' : 'POST';
+
+                const resp = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+                const data = await resp.json();
+                if (!resp.ok) {
+                    alert('Error: ' + (data.error || 'Unknown error'));
+                    return;
+                }
+
+                this.cancelForm();
+                await this.refresh();
+            } catch (e) {
+                console.error('Failed to save config:', e);
+            }
+        },
+
+        editConfig(cfg) {
+            this.editingConfig = cfg;
+            this.showGraphCreate = false;
+            this.graphAuthInfo = null;
+            this.graphCreateError = '';
+
+            this.form = {
+                name: cfg.name,
+                database: cfg.database,
+                target_connection_id: cfg.target_connection_id || '',
+                armEnabled: !!(cfg.arm && cfg.arm.enabled && cfg.arm.enabled.length > 0),
+                armOpen: !!(cfg.arm && cfg.arm.enabled && cfg.arm.enabled.length > 0),
+                armConnectionId: cfg.arm ? cfg.arm.connection_id : '',
+                armStages: cfg.arm ? [...cfg.arm.enabled] : [],
+                armSubscriptionIds: cfg.arm && cfg.arm.subscription_ids ? [...cfg.arm.subscription_ids] : [],
+                graphEnabled: !!(cfg.graph && cfg.graph.enabled && cfg.graph.enabled.length > 0),
+                graphOpen: !!(cfg.graph && cfg.graph.enabled && cfg.graph.enabled.length > 0),
+                graphConnectionId: cfg.graph ? cfg.graph.connection_id : '',
+                graphStages: cfg.graph ? [...cfg.graph.enabled] : [],
+                blobEnabled: !!(cfg.blob && cfg.blob.containers && cfg.blob.containers.length > 0),
+                blobOpen: !!(cfg.blob && cfg.blob.containers && cfg.blob.containers.length > 0),
+                blobConnectionId: cfg.blob ? cfg.blob.connection_id : '',
+                blobStorageAccount: cfg.blob ? cfg.blob.storage_account : '',
+                blobContainers: cfg.blob && cfg.blob.containers ? cfg.blob.containers.map(c => ({
+                    ...c,
+                    auto_matched: !!c.schema_file && this.availableSchemas.some(s => s.builtin && s.name + '.kql' === c.schema_file),
+                })) : [],
+            };
+            this.showCreateForm = true;
+        },
+
+        cancelForm() {
+            this.showCreateForm = false;
+            this.editingConfig = null;
+            this.discoveredSubs = [];
+            this.showGraphCreate = false;
+            this.graphAuthInfo = null;
+            this.graphCreateError = '';
+            this.graphForm = { name: '', tenant_id: '' };
+            this.form = {
+                name: '',
+                database: 'AzureInventory',
+                target_connection_id: '',
+                armEnabled: true,
+                armOpen: true,
+                armConnectionId: '',
+                armStages: ['resources', 'resource_groups', 'role_assignments', 'role_definitions'],
+                armSubscriptionIds: [],
+                graphEnabled: false,
+                graphOpen: false,
+                graphConnectionId: '',
+                graphStages: [],
+                blobEnabled: false,
+                blobOpen: false,
+                blobConnectionId: '',
+                blobStorageAccount: '',
+                blobContainers: [],
+            };
+            this.showSchemaUpload = false;
+            this.schemaUploadName = '';
+            this.schemaUploadContent = '';
+            this.schemaUploadError = '';
+            this.schemaUploadSuccess = false;
+        },
+
+        async deleteConfig(id) {
+            if (!confirm('Delete this harvest configuration?')) return;
+            try {
+                await fetch('/api/harvester/configs/' + id, { method: 'DELETE' });
+                await this.refresh();
+            } catch (e) {
+                console.error('Failed to delete config:', e);
+            }
+        },
+
+        // ── Execution ──
+
+        async startAll(configId) {
+            try {
+                const res = await fetch('/api/harvester/configs/' + configId + '/start', { method: 'POST' });
+                const data = await res.json();
+                if (data.error) { alert('Error: ' + data.error); return; }
+                await this.refresh();
+            } catch (e) {
+                console.error('Failed to start harvest:', e);
+            }
+        },
+
+        async startGroup(configId, group) {
+            try {
+                const res = await fetch(`/api/harvester/configs/${configId}/start/${group}`, { method: 'POST' });
+                const data = await res.json();
+                if (data.error) { alert('Error: ' + data.error); return; }
+                await this.refresh();
+            } catch (e) {
+                console.error('Failed to start group harvest:', e);
+            }
+        },
+
+        async cancelAll(configId) {
+            try {
+                await fetch('/api/harvester/configs/' + configId + '/cancel', { method: 'POST' });
+                await this.refresh();
+            } catch (e) { console.error('Failed to cancel:', e); }
+        },
+
+        async cancelGroup(configId, group) {
+            try {
+                await fetch(`/api/harvester/configs/${configId}/cancel/${group}`, { method: 'POST' });
+                await this.refresh();
+            } catch (e) { console.error('Failed to cancel group:', e); }
+        },
+
+        async viewRuns(configId) {
+            try {
+                const res = await fetch('/api/harvester/runs?config_id=' + configId + '&limit=50');
+                this.historyRuns = await res.json() || [];
+                this.showHistory = true;
+            } catch (e) { console.error('Failed to load runs:', e); }
+        },
+
+        // ── Group toggle ──
+
+        toggleGroup(configId, group) {
+            if (!this.openGroups[configId]) this.openGroups[configId] = {};
+            this.openGroups[configId][group] = !this.openGroups[configId][group];
+        },
+
+        isGroupOpen(configId, group) {
+            return this.openGroups[configId] && this.openGroups[configId][group];
+        },
+
+        isAnyGroupRunning(item) {
+            if (!item.groups) return false;
+            return Object.values(item.groups).some(g => g.is_running);
+        },
+
+        // ── Display helpers ──
+
+        stageLabel(id) {
+            return this.stageLabels[id] || id.replace(/_/g, ' ');
+        },
+
+        cardStatusDot(item) {
+            if (item.is_running || this.isAnyGroupRunning(item)) return 'bg-blue-500 animate-pulse';
+            if (item.latest_run) {
+                if (item.latest_run.status === 'completed' && !item.latest_run.error) return 'bg-green-500';
+                if (item.latest_run.status === 'completed' && item.latest_run.error) return 'bg-yellow-500';
+                if (item.latest_run.status === 'failed') return 'bg-red-500';
+            }
+            return 'bg-gray-300';
+        },
+
+        groupDot(gs) {
+            if (gs.is_running) return 'bg-blue-500 animate-pulse';
+            if (gs.latest_run) {
+                if (gs.latest_run.status === 'completed' && !gs.latest_run.error) return 'bg-green-500';
+                if (gs.latest_run.status === 'failed') return 'bg-red-500';
+            }
+            return 'bg-gray-300';
+        },
+
+        formatTime(iso) {
+            if (!iso) return '—';
+            const d = new Date(iso);
+            return d.toLocaleString();
+        },
+
+        formatDuration(seconds) {
+            if (!seconds) return '—';
+            if (seconds < 60) return Math.round(seconds) + 's';
+            if (seconds < 3600) return Math.round(seconds / 60) + 'm ' + Math.round(seconds % 60) + 's';
+            return Math.round(seconds / 3600) + 'h ' + Math.round((seconds % 3600) / 60) + 'm';
+        },
+
+        async seedTestData() {
+            // Use the database from the first config, or default
+            const db = (this.configs.length > 0 && this.configs[0].database) ? this.configs[0].database : 'AzureInventory';
+            if (!confirm(`Generate simulated ASIM authentication events in "${db}"?\n\nThis creates realistic sign-in data tied to your harvested users and apps.`)) return;
+            this.seeding = true;
+            try {
+                const res = await fetch('/api/asim/seed', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ database: db }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    alert('Seed failed: ' + (data.error || 'Unknown error'));
+                } else {
+                    alert(`Seeded ${data.events} authentication events using ${data.users} users and ${data.apps} apps.`);
+                }
+            } catch (e) {
+                alert('Seed failed: ' + e.message);
+            }
+            this.seeding = false;
+        },
+
+        destroy() {
+            if (this.pollTimer) clearInterval(this.pollTimer);
+        }
+    };
+}
+</script>

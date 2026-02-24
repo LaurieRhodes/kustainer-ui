@@ -1,0 +1,102 @@
+
+.create-merge table DeviceInfoRaw (records:dynamic)
+
+.create-or-alter table DeviceInfoRaw ingestion json mapping 'DeviceInfoRawMapping' '[{"column":"records","Properties":{"path":"$.records"}}]'
+
+.create-merge table DeviceInfo(
+TenantId:string,
+AdditionalFields:dynamic,
+ClientVersion:string,
+DeviceId:string,
+DeviceName:string,
+DeviceObjectId:string,
+IsAzureADJoined:bool,
+LoggedOnUsers:dynamic,
+MachineGroup:string,
+OSArchitecture:string,
+OSBuild:long,
+OSPlatform:string,
+OSVersion:string,
+PublicIP:string,
+RegistryDeviceTag:string,
+ReportId:long,
+TimeGenerated:datetime,
+Timestamp:datetime,
+AadDeviceId:string,
+DeviceCategory:string,
+DeviceSubtype:string,
+DeviceType:string,
+JoinType:string,
+MergedDeviceIds:string,
+MergedToDeviceId:string,
+Model:string,
+OnboardingStatus:string,
+OSDistribution:string,
+OSVersionInfo:string,
+Vendor:string,
+SensorHealthState:string,
+IsExcluded:bool,
+ExclusionReason:string,
+AssetValue:string,
+ExposureLevel:string,
+IsInternetFacing:bool,
+SourceSystem:string,
+Type:string,
+['_ItemId']:string,
+['_ResourceId']:string,
+['_SubscriptionId']:string,
+['_TimeReceived']:datetime)
+
+.create-or-alter function DeviceInfoExpand {
+DeviceInfoRaw
+//| extend events = records
+| mv-expand events = records
+| project
+TenantId=tostring(events.TenantId),
+AdditionalFields=todynamic(events.AdditionalFields),
+ClientVersion=tostring(events.ClientVersion),
+DeviceId=tostring(events.DeviceId),
+DeviceName=tostring(events.DeviceName),
+DeviceObjectId=tostring(events.DeviceObjectId),
+IsAzureADJoined=tobool(events.IsAzureADJoined),
+LoggedOnUsers=todynamic(events.LoggedOnUsers),
+MachineGroup=tostring(events.MachineGroup),
+OSArchitecture=tostring(events.OSArchitecture),
+OSBuild=tolong(events.OSBuild),
+OSPlatform=tostring(events.OSPlatform),
+OSVersion=tostring(events.OSVersion),
+PublicIP=tostring(events.PublicIP),
+RegistryDeviceTag=tostring(events.RegistryDeviceTag),
+ReportId=tolong(events.ReportId),
+TimeGenerated=todatetime(events.TimeGenerated),
+Timestamp=todatetime(events.Timestamp),
+AadDeviceId=tostring(events.AadDeviceId),
+DeviceCategory=tostring(events.DeviceCategory),
+DeviceSubtype=tostring(events.DeviceSubtype),
+DeviceType=tostring(events.DeviceType),
+JoinType=tostring(events.JoinType),
+MergedDeviceIds=tostring(events.MergedDeviceIds),
+MergedToDeviceId=tostring(events.MergedToDeviceId),
+Model=tostring(events.Model),
+OnboardingStatus=tostring(events.OnboardingStatus),
+OSDistribution=tostring(events.OSDistribution),
+OSVersionInfo=tostring(events.OSVersionInfo),
+Vendor=tostring(events.Vendor),
+SensorHealthState=tostring(events.SensorHealthState),
+IsExcluded=tobool(events.IsExcluded),
+ExclusionReason=tostring(events.ExclusionReason),
+AssetValue=tostring(events.AssetValue),
+ExposureLevel=tostring(events.ExposureLevel),
+IsInternetFacing=tobool(events.IsInternetFacing),
+SourceSystem=tostring(events.SourceSystem),
+Type=tostring(events.Type),
+_ItemId=tostring(events.['_ItemId']),
+_ResourceId=tostring(events.['_ResourceId']),
+_SubscriptionId=tostring(events.['_SubscriptionId']),
+_TimeReceived=todatetime(now())}
+
+.alter table DeviceInfo policy update @'[{"Source": "DeviceInfoRaw", "Query": "DeviceInfoExpand()", "IsEnabled": "False", "IsTransactional": true}]'
+
+.alter table DeviceInfo policy update @'[{"Source": "DeviceInfoRaw", "Query": "DeviceInfoExpand()", "IsEnabled": "True", "IsTransactional": true}]'
+
+
