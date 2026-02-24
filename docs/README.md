@@ -1,6 +1,8 @@
 # Kustainer UI Documentation
 
-Kustainer UI is a self-hosted Azure security posture analysis platform.  It harvests identity and infrastructure data from your Azure tenant, maps relationships in an interactive graph, analyses attack paths, and surfaces security findings — all running locally against Microsoft's [Kusto Emulator](https://learn.microsoft.com/azure/data-explorer/kusto-emulator-overview).
+Kustainer UI is a cross-platform web interface for Microsoft's [Kusto Emulator](https://learn.microsoft.com/azure/data-explorer/kusto-emulator-overview).  It provides a browser-based KQL development environment with a Monaco editor, database browser, chart rendering, and interactive graph visualisation — giving developers a familiar Azure Data Explorer experience for local Kusto development.
+
+The project includes a complete security posture analysis application that demonstrates building graph-powered analytics on the Kusto platform, with automated Azure tenant harvesting, blast radius analysis, attack path discovery, and pre-built security reports.
 
 This documentation is organised into three sections.
 

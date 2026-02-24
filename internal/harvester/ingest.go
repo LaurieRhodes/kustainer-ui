@@ -178,15 +178,25 @@ func (ing *Ingester) EnsureTables(dbName string, plugins *PluginStore) error {
 
 	// ── Required ASIM Schemas ────────────────────────────────────────────
 	// Deploy ASIM schemas that stored functions depend on (e.g. UnifiedEdges
-	// references ASimAuthenticationEventLogs). Target tables must be deployed
-	// before feeders, since feeder update policies reference the target table.
+	// references ASimAuthenticationEventLogs). Three layers must exist in order:
 	//
-	// Order: target tables first, then feeder transforms.
+	//   1. Source log tables   — where raw sign-in data lands (SigninLogs, etc.)
+	//   2. Target ASIM tables  — the normalised convergence tables
+	//   3. Feeder transforms   — functions + update policies that push from 1→2
+	//
+	// Without the source tables, .alter-merge policy update silently fails
+	// because the Source table referenced in the policy doesn't exist yet.
 	requiredASIMSchemas := []string{
-		// Target convergence tables (must exist before feeders or stored functions)
+		// 1. Source log tables (must exist before feeder update policies can bind)
+		"SigninLogs",
+		"AADNonInteractiveUserSignInLogs",
+		"AADServicePrincipalSignInLogs",
+		"AADManagedIdentitySignInLogs",
+		// AzureActivity is created by the harvest tables block above
+		// 2. Target convergence tables (must exist before feeders or stored functions)
 		"ASimAuthenticationEventLogs",
 		"ASimAuditEventLogs",
-		// Feeder transforms (push data from source tables into ASIM targets)
+		// 3. Feeder transforms (functions + update policies: source → target)
 		"ASimAuthFromSigninLogs",
 		"ASimAuthFromAADNonInteractive",
 		"ASimAuthFromAADServicePrincipal",
