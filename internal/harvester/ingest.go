@@ -125,7 +125,7 @@ func (ing *Ingester) EnsureTables(dbName string, plugins *PluginStore) error {
 		},
 		{
 			Name: TableCredentials,
-			Cmd:  ".create-merge table Credentials(KeyID:string, ParentObjectID:string, ParentObjectType:string, ParentDisplayName:string, CredentialType:string, DisplayName:string, Usage:string, KeyType:string, StartDateTime:string, EndDateTime:string, IsExpired:bool, DaysToExpiry:int, KeyAge:int, Thumbprint:string, HarvestTimestamp:datetime, HarvestRunId:string)",
+			Cmd:  ".create-merge table Credentials(KeyId:string, ParentObjectId:string, ParentObjectType:string, ParentDisplayName:string, CredentialType:string, DisplayName:string, Usage:string, KeyType:string, StartDateTime:string, EndDateTime:string, IsExpired:bool, DaysToExpiry:int, KeyAge:int, Thumbprint:string, HarvestTimestamp:datetime, HarvestRunId:string)",
 		},
 		{
 			Name: TableManagementGroups,
@@ -161,7 +161,7 @@ func (ing *Ingester) EnsureTables(dbName string, plugins *PluginStore) error {
 		{"LatestAppOwners", `.create ifnotexists materialized-view LatestAppOwners on table AppOwners { AppOwners | summarize arg_max(HarvestTimestamp, *) by ObjectId, OwnerId }`},
 		{"LatestAppRoleAssignments", `.create ifnotexists materialized-view LatestAppRoleAssignments on table AppRoleAssignments { AppRoleAssignments | summarize arg_max(HarvestTimestamp, *) by Id }`},
 		{"LatestApplications", `.create ifnotexists materialized-view LatestApplications on table Applications { Applications | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestCredentials", `.create ifnotexists materialized-view LatestCredentials on table Credentials { Credentials | summarize arg_max(HarvestTimestamp, *) by KeyID }`},
+		{"LatestCredentials", `.create ifnotexists materialized-view LatestCredentials on table Credentials { Credentials | summarize arg_max(HarvestTimestamp, *) by KeyId }`},
 		{"LatestResourceGroups", `.create ifnotexists materialized-view LatestResourceGroups on table ResourceGroups { ResourceGroups | summarize arg_max(HarvestTimestamp, *) by Id }`},
 		{"LatestConditionalAccessPolicies", `.create ifnotexists materialized-view LatestConditionalAccessPolicies on table ConditionalAccessPolicies { ConditionalAccessPolicies | summarize arg_max(HarvestTimestamp, *) by Id }`},
 		{"LatestManagementGroups", `.create ifnotexists materialized-view LatestManagementGroups on table ManagementGroups { ManagementGroups | summarize arg_max(HarvestTimestamp, *) by Id, ChildId }`},
@@ -1785,8 +1785,8 @@ func (ing *Ingester) IngestCredentials(dbName string, sps []map[string]interface
 	ingested := 0
 
 	type credRow struct {
-		KeyID             string
-		ParentObjectID    string
+		KeyId             string
+		ParentObjectId    string
 		ParentObjectType  string
 		ParentDisplayName string
 		CredentialType    string
@@ -1831,8 +1831,8 @@ func (ing *Ingester) IngestCredentials(dbName string, sps []map[string]interface
 				isExpired, daysToExpiry, keyAge := computeCredExpiry(startDT, endDT, now)
 
 				allCreds = append(allCreds, credRow{
-					KeyID:             keyID,
-					ParentObjectID:    parentID,
+					KeyId:             keyID,
+					ParentObjectId:    parentID,
 					ParentObjectType:  parentType,
 					ParentDisplayName: parentName,
 					CredentialType:    credType,
@@ -1866,8 +1866,8 @@ func (ing *Ingester) IngestCredentials(dbName string, sps []map[string]interface
 				isExpired, daysToExpiry, keyAge := computeCredExpiry(startDT, endDT, now)
 
 				allCreds = append(allCreds, credRow{
-					KeyID:             keyID,
-					ParentObjectID:    parentID,
+					KeyId:             keyID,
+					ParentObjectId:    parentID,
 					ParentObjectType:  parentType,
 					ParentDisplayName: parentName,
 					CredentialType:    "Password",
@@ -1913,8 +1913,8 @@ func (ing *Ingester) IngestCredentials(dbName string, sps []map[string]interface
 				isExpiredStr = "true"
 			}
 			row := fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%d,%s,%s,%s",
-				escapeCSV(c.KeyID),
-				escapeCSV(c.ParentObjectID),
+				escapeCSV(c.KeyId),
+				escapeCSV(c.ParentObjectId),
 				escapeCSV(c.ParentObjectType),
 				escapeCSV(c.ParentDisplayName),
 				escapeCSV(c.CredentialType),
