@@ -4,6 +4,25 @@ All notable changes to Kustainer UI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.9.1] - 2026-04-20
+
+### Fixed
+- Harvester declared the `Credentials` table with `KeyID` / `ParentObjectID` (capital D) while `UnifiedEdges`, `UnifiedNodes`, the security-graph frontend, and the unit tests all read `KeyId` / `ParentObjectId` (lowercase d). KQL is case-sensitive on column names, so the mismatch prevented `LatestCredentials` from being readable by any graph-match query. On databases seeded by an earlier harvester that used lowercase, the later `.create-merge` appended two empty `KeyID` / `ParentObjectID` columns to the schema; the next MV refresh then failed with `General_BadRequest` and Kusto auto-disabled the view, which in turn broke every `UnifiedEdges`-based graph query (blast radius, attack paths, FIND/THAT traversals). Aligned the harvester DDL, materialized-view creation, Go struct, and CSV writer to the lowercase casing used by the rest of the codebase.
+
+### Migration
+- Fresh databases built from this release are unaffected.
+- Databases that were previously harvested by an earlier version may carry orphan `KeyID` / `ParentObjectID` columns and a disabled `LatestCredentials` materialized view. One-time cleanup:
+  ```kql
+  .drop column Credentials.KeyID
+  .drop column Credentials.ParentObjectID
+  .drop materialized-view LatestCredentials
+  ```
+  Let the next harvester run recreate the materialized view, or recreate it manually:
+  ```kql
+  .create materialized-view LatestCredentials on table Credentials
+  { Credentials | summarize arg_max(HarvestTimestamp, *) by KeyId }
+  ```
+
 ## [0.9.0] - 2026-02-24
 
 ### Added
