@@ -4,6 +4,24 @@ All notable changes to Kustainer UI will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.9.2] - 2026-04-20
+
+### Fixed
+- Materialized views are now created with `autoUpdateSchema=true`. Kusto's default (`false`) freezes the MV's backing table at the schema that existed when the view was created; any subsequent `.alter-merge` or `.create-merge` on the source table that adds a column causes the next MV refresh to fail with a generic `General_BadRequest`, after which Kusto auto-disables the view (`IsEnabled=0`) and every downstream consumer silently breaks. This is the same failure mode that surfaced as broken graph-match queries in v0.9.1 even after the column-casing fix. Applied to all 16 `Latest*` materialized views the harvester creates, so any future harvester column additions are tracked automatically rather than requiring manual MV recreation.
+
+### Migration
+- Fresh databases built from this release are unaffected.
+- Databases carrying a disabled or broken `Latest*` materialized view from an earlier release need a one-time drop and recreate. Check with:
+  ```kql
+  .show materialized-views | where IsEnabled == false or LastRunResult == "Failed" | project Name, LastRunResult, IsEnabled
+  ```
+  For each affected view, drop it and let the next harvester run recreate it with the correct policy, or recreate manually:
+  ```kql
+  .drop materialized-view LatestCredentials
+  .create async materialized-view with (autoUpdateSchema=true) LatestCredentials on table Credentials
+  { Credentials | summarize arg_max(HarvestTimestamp, *) by KeyId }
+  ```
+
 ## [0.9.1] - 2026-04-20
 
 ### Fixed
