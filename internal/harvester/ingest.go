@@ -149,22 +149,22 @@ func (ing *Ingester) EnsureTables(dbName string, plugins *PluginStore) error {
 	matViews := []struct {
 		Name, Cmd string
 	}{
-		{"LatestUsers", `.create ifnotexists materialized-view LatestUsers on table Users { Users | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestGroups", `.create ifnotexists materialized-view LatestGroups on table Groups { Groups | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestGroupMembers", `.create ifnotexists materialized-view LatestGroupMembers on table GroupMembers { GroupMembers | summarize arg_max(HarvestTimestamp, *) by GroupId, MemberId }`},
-		{"LatestRoleAssignments", `.create ifnotexists materialized-view LatestRoleAssignments on table RoleAssignments { RoleAssignments | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestRoleDefinitions", `.create ifnotexists materialized-view LatestRoleDefinitions on table RoleDefinitions { RoleDefinitions | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestResources", `.create ifnotexists materialized-view LatestResources on table Resources { Resources | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestDirectoryRoles", `.create ifnotexists materialized-view LatestDirectoryRoles on table DirectoryRoles { DirectoryRoles | summarize arg_max(HarvestTimestamp, *) by RoleId, MemberId }`},
-		{"LatestServicePrincipals", `.create ifnotexists materialized-view LatestServicePrincipals on table ServicePrincipals { ServicePrincipals | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestOAuth2Grants", `.create ifnotexists materialized-view LatestOAuth2Grants on table OAuth2Grants { OAuth2Grants | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestAppOwners", `.create ifnotexists materialized-view LatestAppOwners on table AppOwners { AppOwners | summarize arg_max(HarvestTimestamp, *) by ObjectId, OwnerId }`},
-		{"LatestAppRoleAssignments", `.create ifnotexists materialized-view LatestAppRoleAssignments on table AppRoleAssignments { AppRoleAssignments | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestApplications", `.create ifnotexists materialized-view LatestApplications on table Applications { Applications | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestCredentials", `.create ifnotexists materialized-view LatestCredentials on table Credentials { Credentials | summarize arg_max(HarvestTimestamp, *) by KeyId }`},
-		{"LatestResourceGroups", `.create ifnotexists materialized-view LatestResourceGroups on table ResourceGroups { ResourceGroups | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestConditionalAccessPolicies", `.create ifnotexists materialized-view LatestConditionalAccessPolicies on table ConditionalAccessPolicies { ConditionalAccessPolicies | summarize arg_max(HarvestTimestamp, *) by Id }`},
-		{"LatestManagementGroups", `.create ifnotexists materialized-view LatestManagementGroups on table ManagementGroups { ManagementGroups | summarize arg_max(HarvestTimestamp, *) by Id, ChildId }`},
+		{"LatestUsers", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestUsers on table Users { Users | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestGroups", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestGroups on table Groups { Groups | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestGroupMembers", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestGroupMembers on table GroupMembers { GroupMembers | summarize arg_max(HarvestTimestamp, *) by GroupId, MemberId }`},
+		{"LatestRoleAssignments", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestRoleAssignments on table RoleAssignments { RoleAssignments | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestRoleDefinitions", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestRoleDefinitions on table RoleDefinitions { RoleDefinitions | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestResources", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestResources on table Resources { Resources | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestDirectoryRoles", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestDirectoryRoles on table DirectoryRoles { DirectoryRoles | summarize arg_max(HarvestTimestamp, *) by RoleId, MemberId }`},
+		{"LatestServicePrincipals", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestServicePrincipals on table ServicePrincipals { ServicePrincipals | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestOAuth2Grants", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestOAuth2Grants on table OAuth2Grants { OAuth2Grants | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestAppOwners", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestAppOwners on table AppOwners { AppOwners | summarize arg_max(HarvestTimestamp, *) by ObjectId, OwnerId }`},
+		{"LatestAppRoleAssignments", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestAppRoleAssignments on table AppRoleAssignments { AppRoleAssignments | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestApplications", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestApplications on table Applications { Applications | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestCredentials", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestCredentials on table Credentials { Credentials | summarize arg_max(HarvestTimestamp, *) by KeyId }`},
+		{"LatestResourceGroups", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestResourceGroups on table ResourceGroups { ResourceGroups | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestConditionalAccessPolicies", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestConditionalAccessPolicies on table ConditionalAccessPolicies { ConditionalAccessPolicies | summarize arg_max(HarvestTimestamp, *) by Id }`},
+		{"LatestManagementGroups", `.create ifnotexists materialized-view with (autoUpdateSchema=true) LatestManagementGroups on table ManagementGroups { ManagementGroups | summarize arg_max(HarvestTimestamp, *) by Id, ChildId }`},
 	}
 
 	for _, mv := range matViews {
